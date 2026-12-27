@@ -21,6 +21,8 @@ final class Policy {
 
     static final long DURATION = 3500;
     private String previous;
+    private int placeholder = -1;
+    private long placeholderTime;
     private int windowId = -1;
     private long start;
     private int scans;
@@ -28,21 +30,29 @@ final class Policy {
     // window. Keep one high-water mark per selected app for this service.
     private final java.util.Map<String, Integer> handled = new java.util.HashMap<>();
 
-    void window(String pkg, int id, boolean selectedEntry, long when, long now) {
+    void window(String pkg, int id, boolean selectedEntry, CharSequence className, long when, long now) {
         if (pkg == null || pkg.isEmpty() || id < 0 || when > now || now - when > 1000) {
             reset();
             return;
         }
         boolean entered = previous != null && !previous.equals(pkg);
+        // A cold launch can show a framework window first. Never inspect it.
+        // Only the immediately following distinct launcher may qualify.
+        boolean followsPlaceholder = pkg.equals(previous) && placeholder >= 0
+                && id > placeholder && when >= placeholderTime && when - placeholderTime <= 1500;
         previous = pkg;
         cancel();
-        if (entered && selectedEntry && id > handled.getOrDefault(pkg, -1)) {
+        if (entered && !selectedEntry && "android.widget.FrameLayout".equals(className)) {
+            placeholder = id;
+            placeholderTime = when;
+        } else if ((entered || followsPlaceholder) && selectedEntry && id > handled.getOrDefault(pkg, -1)) {
             windowId = id;
-            start = when;
+            start = followsPlaceholder ? placeholderTime : when;
         }
     }
 
     boolean active() { return windowId >= 0; }
+    long deadline() { return start + DURATION; }
 
     private boolean matches(String pkg, int id, long now) {
         return active() && id == windowId && previous.equals(pkg)
@@ -65,6 +75,6 @@ final class Policy {
         return valid;
     }
 
-    void cancel() { windowId = -1; scans = 0; }
+    void cancel() { windowId = -1; placeholder = -1; scans = 0; }
     void reset() { previous = null; cancel(); }
 }

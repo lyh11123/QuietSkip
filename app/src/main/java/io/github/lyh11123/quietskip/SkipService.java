@@ -101,7 +101,7 @@ public final class SkipService extends AccessibilityService
     }
 
     private boolean launcher(String pkg, CharSequence name) {
-        if (name == null || !permitted(pkg)) return false;
+        if (name == null) return false;
         PackageManager manager = getPackageManager();
         Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg);
         for (android.content.pm.ResolveInfo item : manager.queryIntentActivities(main, 0)) {
@@ -128,8 +128,9 @@ public final class SkipService extends AccessibilityService
             long now = SystemClock.uptimeMillis();
             if (type == TYPE_WINDOW_STATE_CHANGED) {
                 handler.removeCallbacks(expire);
-                gate.window(pkg, id, launcher(pkg, event.getClassName()), when, now);
-                if (gate.active()) handler.postAtTime(expire, when + Policy.DURATION);
+                CharSequence name = permitted(pkg) ? event.getClassName() : null;
+                gate.window(pkg, id, launcher(pkg, name), name, when, now);
+                if (gate.active()) handler.postAtTime(expire, gate.deadline());
             } else if (type != TYPE_WINDOW_CONTENT_CHANGED) return;
             if (!gate.active() || !gate.scan(pkg, id, when, now)) return;
             if (!permitted(pkg) || !unlocked()) { gate.cancel(); return; }

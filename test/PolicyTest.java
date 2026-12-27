@@ -25,25 +25,25 @@ public final class PolicyTest {
             check(!Policy.corner(540,960,b[0],b[1],b[2],b[3]), "unsafe bounds");
         }
         Policy p = new Policy();
-        p.window("app", 5, true, 100, 100);
+        p.window("app", 5, true, null, 100, 100);
         check(!p.scan("app", 5, 101, 101), "never arm on service start");
-        p.window("home", 2, false, 120, 120);
-        p.window("app", 5, false, 130, 130);
+        p.window("home", 2, false, null, 120, 120);
+        p.window("app", 5, false, null, 130, 130);
         check(!p.scan("app", 5, 131, 131), "non-launcher or unselected");
-        p.window("app", 6, true, 151, 151);
+        p.window("app", 6, true, null, 151, 151);
         check(!p.scan("app", 6, 155, 155), "internal transition");
         launch(p);
         check(p.scan("app", 5, 200, 200), "valid launch");
         check(p.scan("app", 5, 500, 540), "delayed content");
         check(p.claim("app", 5, 541), "single claim");
         check(!p.claim("app", 5, 542), "never twice");
-        p.window("app", 5, true, 550, 550);
+        p.window("app", 5, true, null, 550, 550);
         check(!p.scan("app", 5, 555, 555), "duplicate cannot rearm");
-        p.window("overlay", 7, false, 560, 560);
-        p.window("app", 5, true, 570, 570);
+        p.window("overlay", 7, false, null, 560, 560);
+        p.window("app", 5, true, null, 570, 570);
         check(!p.scan("app", 5, 580, 580), "returning from overlay must not repeat");
-        p.window("overlay", 7, false, 590, 590);
-        p.window("app", 6, true, 600, 600);
+        p.window("overlay", 7, false, null, 590, 590);
+        p.window("app", 6, true, null, 600, 600);
         check(p.scan("app", 6, 610, 610) && p.claim("app", 6, 620), "fresh window may act");
         p = new Policy();
         launch(p);
@@ -60,7 +60,7 @@ public final class PolicyTest {
         launch(p);
         check(!p.scan("other", 5, 260, 260), "different package");
         launch(p);
-        p.window("other", 7, false, 290, 290);
+        p.window("other", 7, false, null, 290, 290);
         check(!p.claim("app", 5, 320), "change before action");
         launch(p);
         p.reset();
@@ -69,15 +69,32 @@ public final class PolicyTest {
         for (int i = 0; i < 6; i++) check(p.scan("app", 5, 200+i, 200+i), "scan budget");
         check(!p.scan("app", 5, 900, 900), "budget exhausted");
         p.reset();
-        p.window("home", 1, false, 100, 100);
-        p.window("app", 5, true, 200, 1700);
+        p.window("home", 1, false, null, 100, 100);
+        p.window("app", 5, true, null, 200, 1700);
         check(!p.scan("app", 5, 1710, 1710), "stale launch");
+        Policy cold = new Policy();
+        cold.window("home", 17, false, null, 100, 100);
+        // Android 9 sends a placeholder FrameLayout before the launcher activity.
+        cold.window("app", 28, false, "android.widget.FrameLayout", 200, 201);
+        check(!cold.active(), "the starting window cannot itself request inspection");
+        cold.window("app", 29, true, null, 615, 616);
+        check(cold.scan("app", 29, 620, 620), "cold launch following Android starting window");
+        check(cold.deadline() == 3700 && !cold.scan("app", 29, 3700, 3700), "placeholder cannot extend the deadline");
+        for (int index = 0; index < 4; ++index) {
+            cold.reset();
+            cold.window("home", 17, false, null, 100, 100);
+            cold.window("app", 28, false, index == 0 ? "android.app.Dialog" : "android.widget.FrameLayout", 200, 201);
+            if (index == 1) cold.window("app", 31, false, null, 250, 250);
+            long now = index == 2 ? 1800 : 700;
+            cold.window("app", index == 3 ? 28 : 29, true, null, now, now);
+            check(!cold.active(), "invalid placeholder transition " + index);
+        }
         System.out.println("PASS " + count + " policy checks");
     }
 
     private static void launch(Policy p) {
         p.reset();
-        p.window("home", 1, false, 100, 100);
-        p.window("app", 5, true, 200, 200);
+        p.window("home", 1, false, null, 100, 100);
+        p.window("app", 5, true, null, 200, 200);
     }
 }
