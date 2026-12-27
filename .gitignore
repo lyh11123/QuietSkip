@@ -1,0 +1,16 @@
+/build/
+/local/
+*.p12
+*.jks
+*.keystore
+*.key
+*.pem
+*.dpapi
+*.apk
+*.log
+*.class
+*.tmp
+*.local
+.env
+.idea/
+.vscode/

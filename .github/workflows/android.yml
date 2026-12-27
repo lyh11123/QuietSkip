@@ -1,0 +1,25 @@
+name: QuietSkip · Android 检查与临时构建
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: 检出源码 · Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 准备独立工具与依赖 · Prepare tools and Robolectric dependencies
+        shell: pwsh
+        run: .\Verify.ps1 -Tools (Join-Path $env:RUNNER_TEMP 'QuietSkip-tools') -PrepareOnly
+      - name: 离线测试与双签名校验 · Test offline and verify independent APK signers
+        shell: pwsh
+        run: .\Verify.ps1 -Tools (Join-Path $env:RUNNER_TEMP 'QuietSkip-tools') -Offline
