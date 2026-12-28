@@ -302,4 +302,41 @@ public class SettingsTest {
         assertFalse(SkipService.sameScreen(node,DRAMA,window,portrait));
         node.recycle();
     }
+
+    @Test public void disconnectedActivityCannotReviveAnExpiredRunByChangingRecovery() {
+        android.provider.Settings.Global.putInt(RuntimeEnvironment.getApplication().getContentResolver(),
+                android.provider.Settings.Global.BOOT_COUNT,18);
+        SkipService.connected=true;
+        try {
+            launch();
+            control("run").performClick();
+            assertTrue(p.getBoolean("enabled",false));
+            screen.pause();
+            SkipService.connected=false;
+            screen.resume();
+            assertFalse("no reconnect consent at time of disconnect",p.getBoolean("enabled",false));
+            assertFalse(p.contains("runningBoot"));
+            control("onReconnect").performClick();
+            answer(AlertDialog.BUTTON_POSITIVE);
+            Startup.onConnect(p,18);
+            assertFalse(p.getBoolean("enabled",false));
+        } finally { SkipService.connected=false; }
+    }
+
+    @Test public void returningToOldSettingsMirrorsLatestModeWithoutPausing() {
+        SkipService.connected=true;
+        try {
+            launch();
+            screen.pause();
+            p.edit().putBoolean("observe",false).putBoolean("enabled",true)
+                    .putBoolean("onBoot",true).putBoolean("onReconnect",true).apply();
+            screen.resume();
+            assertFalse(this.<Switch>control("observe").isChecked());
+            assertTrue(this.<Switch>control("onBoot").isChecked());
+            assertTrue(this.<Switch>control("onReconnect").isChecked());
+            assertTrue(p.getBoolean("enabled",false));
+            assertTrue(shown("summary").contains("自动操作"));
+        } finally { SkipService.connected=false; }
+    }
+
 }

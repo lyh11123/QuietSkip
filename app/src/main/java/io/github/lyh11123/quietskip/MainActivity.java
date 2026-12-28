@@ -30,7 +30,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private Button run, choose, access, feed;
     private TextView state, counts, recent, summary, modeHelp, feedbackHelp;
-    private Switch mode, feedback;
+    private Switch mode, feedback, bootOption, reconnectOption;
     private TextView instructions, battery, resumeHelp;
     private Button deviceHelp;
 
@@ -111,10 +111,6 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = getSharedPreferences("policy",MODE_PRIVATE);
-        // Do not let a change to a recovery option revive an expired run.
-        if (!SkipService.connected && prefs.getBoolean("enabled",false)
-                && !Startup.mayRestore(prefs,Startup.boot(this)))
-            prefs.edit().putBoolean("enabled",false).remove("runningBoot").apply();
         android.content.res.Configuration config = getResources().getConfiguration();
         boolean wide = config.screenWidthDp >= 700 && config.fontScale <= 1.4f;
         LinearLayout shell = column();
@@ -158,6 +154,7 @@ public final class MainActivity extends Activity {
         mode = toggleRow(setup,"observe","仅观察");
         mode.setChecked(prefs.getBoolean("observe",true));
         mode.setOnCheckedChangeListener((v,observe) -> {
+            if (observe == prefs.getBoolean("observe",true)) return;
             prefs.edit().putBoolean("observe",observe).putBoolean("enabled",false).apply();
             update();
         });
@@ -172,8 +169,8 @@ public final class MainActivity extends Activity {
         action(drama,"help","遇到广告会怎么处理？",v -> rules());
         LinearLayout background = card(wide ? left : right,0xffffffff);
         text(background,"启动与后台",18,INK,true);
-        resumeOption(background,"onBoot","开机后恢复运行");
-        resumeOption(background,"onReconnect","服务重连后恢复运行");
+        bootOption=resumeOption(background,"onBoot","开机后恢复运行");
+        reconnectOption=resumeOption(background,"onReconnect","服务重连后恢复运行");
         resumeHelp=text(background,"",14,GRAY,false);
         resumeHelp.setTag("resumeHelp");
         LinearLayout device = card(right,0xffffffff);
@@ -199,7 +196,7 @@ public final class MainActivity extends Activity {
         setContentView(shell);
     }
 
-    private void resumeOption(LinearLayout parent, String key, String label) {
+    private Switch resumeOption(LinearLayout parent, String key, String label) {
         Switch toggle=toggleRow(parent,key,label);
         toggle.setChecked(prefs.getBoolean(key,false));
         toggle.setOnCheckedChangeListener((button,request) -> {
@@ -215,11 +212,13 @@ public final class MainActivity extends Activity {
                     .setMessage(event+"，若之前正在运行，系统重新连接无障碍服务后会沿用原模式，包括你单独授权的广告反馈。手动暂停后不会恢复。\n\n此开关不代替系统自启动权限，无法保证后台常驻。")
                     .setNegativeButton("取消",null)
                     .setPositiveButton("允许恢复",(dialog,which) -> {
+                        discardExpiredRun();
                         prefs.edit().putBoolean(key,true).apply();
                         toggle.setChecked(true);
                         update();
                     }).show();
         });
+        return toggle;
     }
 
     private void systemPicker() {
@@ -266,7 +265,18 @@ public final class MainActivity extends Activity {
         }
         return current;
     }
+    private void discardExpiredRun() {
+        // Do not let a change to a recovery option revive an expired run.
+        if (!SkipService.connected && prefs.getBoolean("enabled",false)
+                && !Startup.mayRestore(prefs,Startup.boot(this)))
+            prefs.edit().putBoolean("enabled",false).remove("runningBoot").apply();
+    }
+
     private void update() {
+        discardExpiredRun();
+        mode.setChecked(prefs.getBoolean("observe",true));
+        bootOption.setChecked(prefs.getBoolean("onBoot",false));
+        reconnectOption.setChecked(prefs.getBoolean("onReconnect",false));
         int choice=prefs.getInt("deviceHelp",-1);
         boolean auto=choice<0 || choice>=Startup.SYSTEMS.length;
         if (auto) choice=Startup.index(android.os.Build.BRAND,android.os.Build.MANUFACTURER);
