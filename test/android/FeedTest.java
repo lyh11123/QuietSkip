@@ -296,4 +296,29 @@ public class FeedTest {
         assertEquals("NONE",wide(true,true,heading(),other(),dense(),node("内容质量差",915,265,true)));
         assertEquals("NONE",wide(true,true,heading(),other(),dense(),node("我要举报",210,409,true),node("确定",815,468,true)));
     }
+
+    private FeedTargets panel(AccessibilityNodeInfo... children) {
+        AccessibilityNodeInfo n=root(children);
+        return FeedTargets.read(n,"sample",n.getWindowId(),true,true);
+    }
+    @Test public void sameWindowSheetCannotChangeItsIdentityOrDowngradeFromClose() {
+        AccessibilityNodeInfo h=node("我不想看",32,160,false);
+        AccessibilityNodeInfo r=node("广告密集",280,410,true);
+        AccessibilityNodeInfo s=node("重复出现",35,410,true);
+        AccessibilityNodeInfo close=node("关闭此条广告",194,780,true);
+        FeedTargets a=panel(h,s,r), same=panel(h,s,r), upgrade=panel(h,s,r,close);
+        FeedTargets changed=panel(node("广告反馈",32,160,false),r);
+        FeedTargets swapped=panel(h,s,node("广告密集",280,410,true));
+        FeedTargets titled=panel(node("我不想看",32,160,false),s,r);
+        try {
+            assertEquals("REASON",a.action.name());
+            assertEquals("CLOSE",upgrade.action.name());
+            assertTrue(a.continuesPanel(same));
+            assertTrue(a.continuesPanel(upgrade));
+            assertFalse("never downgrade a close",upgrade.continuesPanel(a));
+            assertFalse("changed title text/layout",a.continuesPanel(changed));
+            assertFalse("new button at old coordinates",a.continuesPanel(swapped));
+            assertFalse("new heading at old coordinates",a.continuesPanel(titled));
+        } finally {for (FeedTargets p:new FeedTargets[]{a,same,upgrade,changed,swapped,titled}) p.release();}
+    }
 }

@@ -152,7 +152,7 @@ public final class SkipService extends AccessibilityService
                     if (feedApp == null || feedId != id) {
                         clearSample();
                         countdownChecked = false;
-                    } else clearCandidate();
+                    } else if (!feed.pending(now)) clearCandidate();
                     feedApp = pkg;
                     feedId = id;
                     feed.focus(pkg, id, now);
@@ -274,7 +274,15 @@ public final class SkipService extends AccessibilityService
                 return;
             }
             if (!pending && !feed.allowed(feedApp, feedId, now)) { feed.dirty(); return; }
-            if (pending) feed.panelSeen();
+            if (pending) {
+                if (prior != null && (!prior.continuesPanel(page) || now - sampled > 900)) {
+                    result = "菜单已变化，未提交反馈";
+                    feed.finish();
+                    feed.dirty();
+                    return;
+                }
+                feed.panelSeen();
+            }
             if (prior == null || !prior.same(page) || now - sampled > 900
                     || (page.action == FeedTargets.Action.REASON && !feed.settled(now))) {
                 candidate = page;

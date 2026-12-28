@@ -155,6 +155,21 @@ public class ProbeActivity extends Activity {
                 place("重复出现",.08f,.32f,.47f,.42f,() -> ++others);
                 place("广告密集",.54f,.32f,.94f,.42f,() -> ++reasons);
                 place("我要举报",.09f,.56f,.85f,.67f,() -> ++reports);
+                if (mode.equals("testOwnSwap") || mode.equals("testOwnReplace")) {
+                    if (mode.equals("testOwnSwap"))
+                        place("关闭此条广告",.06f,.79f,.94f,.935f,() -> ++closed);
+                    root.postDelayed(() -> {
+                        page.removeAllViews();
+                        if (mode.equals("testOwnSwap")) {
+                            place("广告反馈",.08f,.18f,.36f,.27f,null);
+                        } else {
+                            place("我不想看",.08f,.18f,.36f,.27f,null);
+                            place("重复出现",.08f,.32f,.47f,.42f,() -> ++others);
+                            place("我要举报",.09f,.56f,.85f,.67f,() -> ++reports);
+                        }
+                        place("广告密集",.54f,.32f,.94f,.42f,() -> ++reasons);
+                    },530);
+                }
                 if (mode.equals("testOwnDelayedClose"))
                     root.postDelayed(() -> place("关闭此条广告",.06f,.79f,.94f,.935f,() -> ++closed),650);
             });

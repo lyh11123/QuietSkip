@@ -31,7 +31,7 @@ Before upgrading, pause the app. After upgrading, check your selections and feed
 
 **Frequency feedback is optional and off by default.** Skipping, swiping and closing the current ad work without it. A second confirmation enables **自动反馈「广告密集」**, which may send feedback to the selected app and affect recommendations. QuietSkip may open a recognizable ad menu when no direct action is available. It can choose “广告密集” or “广告太密集” only in a menu it just opened, when the reason is unambiguous and no direct close option is visible. An unfamiliar menu may need manual dismissal. Reselecting the target requires consent again.
 
-- Menu attempts for the same target in a process are separated by at least 60 seconds. A pending menu expires after 2.4 seconds. QuietSkip briefly waits for a late close action before considering a reason.
+- Menu attempts within one process are at least 60 seconds apart, even across changes of target app. A pending menu expires after 2.4 seconds. QuietSkip briefly waits for a late close action. Replacing the recognized heading or feedback control cancels the pending feedback.
 - The foreground window and overlapping controls are checked again before acting. A bottom “立即购买” offer must be clearly separate from the swipe path. Rotation, split screens or other overlays can suppress an action.
 - A gesture takes over touch input briefly. Avoid simultaneous touches. Another ad requires a return to ordinary content. Tap **遇到广告会怎么处理？** for guidance.
 - Observation and action counters are process-local. **已发送** means Android accepted a request. It cannot confirm whether the ad was dismissed.

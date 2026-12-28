@@ -19,7 +19,7 @@ final class FeedTargets {
     private final String pkg;
     private final int id;
     private int left = 160;
-    private AccessibilityNodeInfo skipNode, menuNode, reasonNode, closeNode;
+    private AccessibilityNodeInfo skipNode, menuNode, reasonNode, closeNode, titleNode;
     private boolean genericMenu, dismiss, sheet, modern, textSeen, obstacle, blocked;
     boolean clean, waiting;
     Action action = Action.NONE;
@@ -117,10 +117,35 @@ final class FeedTargets {
                 && Math.abs(r.centerY() - badge.centerY()) <= Math.max(badge.height(), r.height()) / 2;
     }
 
+    // Once a menu resolves, the only permitted change is a late direct close
+    // on the same sheet. Reusing the window or coordinates cannot transfer consent.
+    boolean continuesPanel(FeedTargets other) {
+        if (other == null || id != other.id || !pkg.equals(other.pkg)
+                || !frame.equals(other.frame) || !badge.equals(other.badge)
+                || !title.equals(other.title) || modern != other.modern
+                || titleNode == null || !samePanelNode(titleNode, other.titleNode)
+                || !reason.equals(other.reason) || !samePanelNode(reasonNode, other.reasonNode)
+                || !alternatives.equals(other.alternatives) || !report.equals(other.report)
+                || dismiss != other.dismiss) return false;
+        if (action == Action.CLOSE)
+            return other.action == Action.CLOSE && same(other);
+        return action == Action.REASON && (other.action == Action.CLOSE
+                || (other.action == Action.REASON && same(other)));
+    }
+
+    private static boolean samePanelNode(AccessibilityNodeInfo a, AccessibilityNodeInfo b) {
+        if (a == null || b == null) return a == b;
+        return a.equals(b) && android.text.TextUtils.equals(a.getText(),b.getText())
+                && android.text.TextUtils.equals(a.getContentDescription(),b.getContentDescription());
+    }
+
     boolean same(FeedTargets other) {
         return action != Action.NONE && action == other.action && frame.equals(other.frame)
                 && button.equals(other.button) && prompt.equals(other.prompt) && badge.equals(other.badge)
-                && alternatives.equals(other.alternatives) && dismiss == other.dismiss && report.equals(other.report) && title.equals(other.title) && reason.equals(other.reason) && sibling.equals(other.sibling)
+                && alternatives.equals(other.alternatives) && dismiss == other.dismiss
+                && report.equals(other.report) && title.equals(other.title)
+                && reason.equals(other.reason) && sibling.equals(other.sibling)
+                && samePanelNode(titleNode, other.titleNode) && samePanelNode(reasonNode, other.reasonNode)
                 && offer.equals(other.offer) && (target() == null || target().equals(other.target()));
     }
 
@@ -130,11 +155,12 @@ final class FeedTargets {
     }
 
     void release() {
+        if (titleNode != null) titleNode.recycle();
         if (skipNode != null) skipNode.recycle();
         if (menuNode != null) menuNode.recycle();
         if (reasonNode != null) reasonNode.recycle();
         if (closeNode != null) closeNode.recycle();
-        skipNode = menuNode = reasonNode = closeNode = null;
+        titleNode = skipNode = menuNode = reasonNode = closeNode = null;
     }
 
     private boolean visit(AccessibilityNodeInfo n, int depth) {
@@ -239,6 +265,7 @@ final class FeedTargets {
             if (!title.isEmpty() || n.isClickable()) return false;
             sheet = true;
             title.set(r);
+            titleNode = AccessibilityNodeInfo.obtain(n);
             modern = heading(s);
         } else if (option(s) || s.contains("举报")) {
             sheet = true;

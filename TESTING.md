@@ -65,9 +65,9 @@ JVM framework tests cannot establish physical-device compatibility, battery impa
 
 ## v0.3.0 复测 / Regression results
 
-`Verify.ps1` 通过 63 项开屏策略检查、31 项刷剧会话检查、35 个 Android 框架测试。策略检查与框架用例的计量方式不同。Android 9 隔离模拟器接收安装包实际操作，未使用真实账号。下表是同一测试应用在 540 × 960 与 960 × 540 两种方向的结果。用上面的命令替换 `mode`，每次启动等待 8–10 秒。菜单阳性测试之间留足一分钟并返回普通内容。
+`Verify.ps1` 通过 63 项开屏策略检查、34 项刷剧会话检查、36 个 Android 框架测试。策略检查与框架用例的计量方式不同。Android 9 隔离模拟器接收安装包实际操作，未使用真实账号。下表是同一测试应用在 540 × 960 与 960 × 540 两种方向的结果。用上面的命令替换 `mode`，每次启动等待 8–10 秒。菜单阳性测试之间留足一分钟并返回普通内容。
 
-`Verify.ps1` passed 63 splash policy checks, 31 feed-session checks and 35 Android framework tests. The table shows actions received by the synthetic Android 9 fixture at 540 × 960 and 960 × 540. Use each mode with the command above and allow 8–10 seconds per launch. Space positive menu cases by at least a minute with ordinary content in between. No live accounts were used.
+`Verify.ps1` passed 63 splash policy checks, 34 feed-session checks and 36 Android framework tests. The table shows actions received by the synthetic Android 9 fixture at 540 × 960 and 960 × 540. Use each mode with the command above and allow 8–10 seconds per launch. Space positive menu cases by at least a minute with ordinary content in between. No live accounts were used.
 
 | mode | 场景 / Scenario | 竖屏 / Portrait | 横屏 / Landscape |
 | --- | --- | --- | --- |
@@ -81,7 +81,9 @@ JVM framework tests cannot establish physical-device compatibility, battery impa
 | testOwnDelayedClose | 已授权，打开面板 650 ms 后出现关闭动作 / delayed close with consent | Menu 1, Close 1, Reason 0 | Menu 1, Close 1, Reason 0 |
 | testOwn | 已授权，无直接关闭选项，冷却结束 / eligible feedback after cooldown | Menu 1, Reason 1 | Menu 1, Reason 1 |
 | testOwn | 冷却中再次尝试 / repeat during cooldown | 0 | 0 |
+| testOwnSwap | 带关闭的面板换成反馈页 / replace the close sheet with a reason sheet | Menu 1, Reason 0 | Menu 1, Reason 0 |
+| testOwnReplace | 同窗同位置替换控件 / replace nodes but retain labels and positions | Menu 1, Reason 0 | Menu 1, Reason 0 |
 
-所有未列出的动作计数均为零，包括 Buy、Report 和 Other。Clicks 为各按钮点击之和。另在竖屏暂停后复测 testDelay 与 testSheet，点击和上滑均为零。测试页只更新本地计数。真实应用可能不暴露文字控件，纯图片、手势与系统限制仍需手动验证。
+所有未列出的动作计数均为零，包括 Buy、Report 和 Other。Clicks 为各按钮点击之和。另在竖屏暂停后复测 testDelay 与 testSheet，点击和上滑均为零。替换测试在打开菜单约 530 毫秒后重建同一窗口中的控件，框架测试另行固定采样顺序。测试页只更新本地计数。真实应用可能不暴露文字控件，纯图片、手势与系统限制仍需手动验证。
 
-All unlisted action counters, including Buy, Report and Other, stayed at zero. Clicks is the sum of received button actions. Paused portrait rechecks of testDelay and testSheet also produced no clicks or swipes. The fixture updates local counters only. Real accessibility trees, image-only ads and device-specific behavior still need hands-on verification.
+All unlisted action counters, including Buy, Report and Other, stayed at zero. Clicks is the sum of received button actions. Paused portrait rechecks of testDelay and testSheet also produced no clicks or swipes. Replacement fixtures rebuild the same window after approximately 530 ms. Framework tests separately enforce the sampling order. The fixture updates local counters only. Real accessibility trees, image-only ads and device-specific behavior still need hands-on verification.

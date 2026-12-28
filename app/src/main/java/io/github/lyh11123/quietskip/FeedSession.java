@@ -10,7 +10,7 @@ final class FeedSession {
 
     void focus(String target, int id, long now) {
         if (!target.equals(pkg)) {
-            last = menu = -1;
+            last = -1; // Keep a single process-wide feedback cooldown across app changes.
             confirmed = false;
             leave();
             pkg = target;

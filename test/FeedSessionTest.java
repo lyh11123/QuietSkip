@@ -74,6 +74,11 @@ public class FeedSessionTest {
         session.focus("drama",9,114200);
         check(!session.pending(114201), "identified panel locks the window");
         check(!session.settled(114500), "old menu fully revoked");
+        session.focus("different",10,114300);
+        check(!session.menuReady(114400), "another selection cannot bypass menu cooldown");
+        session.focus("drama",11,115000);
+        check(!session.menuReady(172999), "back to original package before one minute");
+        check(session.menuReady(173000), "cooldown ends at a minute");
         System.out.println("PASS " + count + " feed session checks");
     }
 }
