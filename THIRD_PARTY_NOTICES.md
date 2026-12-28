@@ -25,6 +25,19 @@ These public examples informed the failure cases. Their authors retain their rig
 - [madeye/vlm-bench · gt_check.png](https://github.com/madeye/vlm-bench/blob/main/gt_check.png) · 诱导滑动与继续观看的区别 / Distinguishing promotional swipe targets from player controls.
 - [rddmwmddr/android-ad-cleaner · store-before.png](https://github.com/rddmwmddr/android-ad-cleaner/blob/main/images/store-before.png) · 安装类按钮干扰 / Install actions competing with other controls.
 
+## v0.4.0 启动、设置与机型指引 / Startup and OEM guides
+
+交互参考 [李跳跳使用介绍](https://www.onemuggle.com/archives/331.html) 及上方的公开指南。厂商入口按公开资料概括，用户需在系统页面确认。以下链接只作为设计或接口参考，未复制页面、图标、规则或第三方实现。各站点保留其内容权利。
+
+The [LiTiaotiao walkthrough](https://www.onemuggle.com/archives/331.html) and public guides informed the settings flow. The paths below vary by firmware. These are references only. No code, screenshots or rules from these pages are bundled. The publishers retain rights to their materials.
+
+- Google Android · [AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService) · [BOOT_COUNT](https://developer.android.com/reference/android/provider/Settings.Global#BOOT_COUNT) · [Battery settings](https://developer.android.com/reference/android/provider/Settings#ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) · [Background restrictions](https://developer.android.com/topic/performance/background-optimization)
+- [OPPO support · ColorOS](https://support.oppo.com/en/answer/?aid=2167255)
+- 小米开发者 / Xiaomi · [自启动 / Autostart](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1624) · [电源管理 / Power](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1628)
+- [vivo 客服 / Background settings](https://kefu.vivo.com.cn/robot/imgmsgData/2616a9cd7cd64a5083a264d16e5767da/index_1.html)
+- [华为消费者业务 / App launch](https://consumer.huawei.com/cn/support/content/zh-cn00410039/)
+- [Samsung · Battery optimization](https://www.samsung.com/hk/support/galaxy-battery/optimization/)
+
 ## 复用的构建工具 / Reused build tools
 
 - `Build.ps1`、`Prepare-Tools.ps1`、`Verify.ps1`、`Test-Android.ps1`、`test/android/pom.xml`、`tools/SignApk.java` 和持续集成流程使用或改编了 [PointRunner 的 Android 构建工具](https://github.com/lyh11123/PointRunner/tree/0546b76238008044b3b07319b0799a6df28db78d/android)。版权归 lyh11123（2026），按 [MIT](LICENSE) 保留原文。更改包括独立签名、输出文件和测试目录。

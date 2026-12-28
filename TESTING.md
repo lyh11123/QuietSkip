@@ -63,6 +63,33 @@ Check after 8 seconds. For `repeated`, allow at least 8 more seconds after the f
 **范围 / Scope**　框架模拟只验证策略与控件行为，不证明真机兼容性、续航或广告覆盖率。
 JVM framework tests cannot establish physical-device compatibility, battery impact or ad coverage.
 
+## v0.4.0 复测 / Regression results
+
+本地离线验证通过 79 项识别规则、34 项会话检查和 48 项 Android 框架测试（Robolectric，API 35）。两份 APK 分别校验资源对齐及签名。Android 框架测试使用模拟状态切换系统和开机计数。厂商固件的自启动、被系统回收后的重连、真实短剧广告和功耗需另在真机验证。
+
+Local checks passed for 79 policy cases, 34 session cases and 48 Android tests (Robolectric, API 35). Both APKs were checked for alignment and signing. Framework tests simulate boot counts and device families. No OEM firmware, real ad accounts or power measurements are covered.
+
+### 合成页面补充用例 / Additional fixture cases
+
+先选中测试页。在竖屏和横屏分别执行，等待内容稳定后看测试页上的计数。转屏时若控件消失，应放弃旧操作。只把测试页实际收到的事件计入设备结果。
+
+Run each mode separately in portrait and landscape. Check the receiver after the layout stabilizes. If a control disappears during rotation, no stale action should reach the fixture.
+
+| mode | 检查目标 / Check | 自动模式预期 / Expected |
+| --- | --- | --- |
+| bottom | 左下角开屏按钮 / Lower-left splash | 1 click |
+| testReflowClose | 移动面板的关闭行 / Relocated close row | 1 close |
+| testReflowSwipe | 上滑提示变化 / Reflowed swipe prompt | 1 swipe |
+| testReflowOverlap | 关闭行与其他按钮重叠 / Overlapping controls | 0 |
+
+### 真机复查清单 / Device checklist
+
+1. 首次安装，两项恢复均关。选「仅观察」开始，重启后检查仍暂停。Fresh install, both switches off. Start observation and reboot. Expect a paused session.
+2. 仅打开开机恢复，重新开始，重启并解锁。系统重连后应仍为观察模式。Repeat with only boot recovery on. Expect observation when Android reconnects the service.
+3. 手动暂停，再重启并重连。不应重新开始。Pause manually and repeat. Expect no restart.
+4. 切换机型说明，进入两个系统页并返回。记录实际菜单名称、系统版本、是否保留设置。Select the device guide and return from both settings pages. Record the Android version, menu labels and whether the settings persist.
+5. 刷剧时分别检查倒计时、旋转、购买按钮遮挡和弹窗。只记录动作种类与次数。Check countdown, rotation, purchase overlap and dialogs. Record only action types and counts.
+
 ## v0.3.0 复测 / Regression results
 
 `Verify.ps1` 通过 63 项开屏策略检查、34 项刷剧会话检查、36 个 Android 框架测试。策略检查与框架用例的计量方式不同。Android 9 隔离模拟器接收安装包实际操作，未使用真实账号。下表是同一测试应用在 540 × 960 与 960 × 540 两种方向的结果。用上面的命令替换 `mode`，每次启动等待 8–10 秒。菜单阳性测试之间留足一分钟并返回普通内容。
