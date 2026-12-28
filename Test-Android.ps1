@@ -56,7 +56,7 @@ try {
     & "$env:JAVA_HOME\bin\java.exe" "-Duser.home=$work" "-Djava.io.tmpdir=$work" '-Dfile.encoding=UTF-8' `
         '-Drobolectric.offline=true' '-Drobolectric.usePreinstrumentedJars=false' `
         "-Drobolectric.dependency.dir=$Kit" -classpath "$classes;$android;$lib\*" `
-        org.junit.runner.JUnitCore io.github.lyh11123.quietskip.AndroidTest
+        org.junit.runner.JUnitCore io.github.lyh11123.quietskip.AndroidTest io.github.lyh11123.quietskip.FeedTest io.github.lyh11123.quietskip.SettingsTest
     if ($LASTEXITCODE) { throw 'Activity smoke test failed' }
 } finally {
     Pop-Location
