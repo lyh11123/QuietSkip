@@ -18,7 +18,7 @@ Android 8.0 or newer. The interface is in Chinese. Download [QuietSkip-v0.4.0.ap
 
 Before upgrading, pause the app. After upgrading, check your selections and feedback consent, then try observation again.
 
-The v0.3.0 images show the basic controls. New settings are described below.
+The screenshots show v0.4.0 on an Android 9 emulator.
 
 <img src="docs/start.png" width="216" alt="Portrait onboarding with an empty selection">　<img src="docs/landscape.png" width="515" alt="Wide layout with two columns and a persistent action bar">
 
@@ -34,6 +34,10 @@ A manual pause takes priority. Unknown or stale boot records leave the service p
 Open **手机管家设置** and tap **切换** to change the detected device guide. **轻跳应用信息** opens app details. **查看系统电池优化** opens Android’s battery optimization list. Start with the defaults. If interruptions persist, look up background activity on OPPO, OnePlus or realme, background autostart on Xiaomi, Redmi or POCO, or autostart and background power on vivo or iQOO. Android-compatible Huawei and Honor devices have app launch settings. On Samsung, review sleeping apps. A generic Android guide is available.
 
 Some systems also offer a lock in Recents. Menu labels vary by software version. Relaxing limits can increase battery use. QuietSkip cannot grant itself a permission, guarantee process survival or override Force stop. See [vendor documentation](THIRD_PARTY_NOTICES.md).
+
+Scroll down for both switches. The first image shows the defaults. The second shows the guide picker after manually enabling recovery for testing. Selecting a brand only changes the help text.
+
+<img src="docs/recovery.png" width="225" alt="Both recovery options off">　<img src="docs/devices.png" width="225" alt="Android device family picker">
 
 ## During an episode
 

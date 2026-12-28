@@ -82,6 +82,24 @@ Run each mode separately in portrait and landscape. Check the receiver after the
 | testReflowSwipe | 上滑提示变化 / Reflowed swipe prompt | 1 swipe |
 | testReflowOverlap | 关闭行与其他按钮重叠 / Overlapping controls | 0 |
 
+### Android 9 模拟器实测 / Android 9 guest
+
+本次用公开发布的同一签名候选包和独立的合成测试页。通过调整显示尺寸模拟两种方向，接收端记录实际操作。下图左侧的竖屏按钮占满整行，右侧的横屏按钮只占侧边栏。两种布局分别收到 1 次关闭，购买、举报和反馈计数均为 0。
+
+The guest ran the signed release candidate and an independent synthetic fixture at two display sizes. The portrait layout used a full-width close row. Landscape moved the row into the right panel. Both recorded one close, zero purchases, zero reports and zero reasons.
+
+| 合成测试 / Synthetic mode | 竖屏 540 × 960 | 横屏 960 × 540 |
+| --- | --- | --- |
+| testReflowClose | Close 1 | Close 1 |
+| testReflowSwipe | Swipes 1 | Swipes 1 |
+| testReflowOverlap | 0 | 0 |
+
+<img src="docs/test-portrait.png" width="207" alt="竖屏，关闭一次 / Portrait, one close">　<img src="docs/test-landscape.png" width="495" alt="横屏右侧，关闭一次 / Landscape side panel, one close">
+
+使用 UI Automator 读取界面触发了服务重连。恢复开关关闭时任务暂停，手动授权并再次开始后，同次开机重连可恢复并等待新界面。开机计数分支使用框架测试核对，未在厂商手机上重启测试。
+
+UI Automator caused a service reconnection. The default setting paused the task. After explicit opt-in and a fresh start, a same-boot reconnect restored the mode and waited for a new screen. Boot-count branches were checked in framework tests. No vendor phone was rebooted.
+
 ### 真机复查清单 / Device checklist
 
 1. 首次安装，两项恢复均关。选「仅观察」开始，重启后检查仍暂停。Fresh install, both switches off. Start observation and reboot. Expect a paused session.

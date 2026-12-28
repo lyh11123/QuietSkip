@@ -18,7 +18,7 @@ Android 8.0 及以上，中文界面。下载安装 [QuietSkip-v0.4.0.apk](https
 
 升级时请先暂停，核对原来的选择和反馈授权，再试一次仅观察。
 
-以下为 v0.3.0 的基础操作示意，新增开关见下方说明。
+以下是 v0.4.0 在 Android 9 模拟器中的首页。
 
 <img src="docs/start.png" width="216" alt="竖屏初始状态。底部提示先选择应用">　<img src="docs/landscape.png" width="515" alt="宽屏双栏设置和底部常驻的主操作按钮">
 
@@ -44,6 +44,10 @@ Android 8.0 及以上，中文界面。下载安装 [QuietSkip-v0.4.0.apk](https
 | 三星及其他 Android | 查看休眠应用列表或轻跳的应用信息和电池用量。 |
 
 若最近任务菜单提供锁定，可手动锁定轻跳，减少一键清理的影响。系统菜单因版本而异。放宽限制可能增加耗电。应用无法阻止系统回收进程、替你开启自启动或强行停止后自行唤醒。详见[厂商说明](THIRD_PARTY_NOTICES.md)。
+
+向下滚动即可找到两个开关。左图展示默认关闭，右图展示在测试中手动开启后选择系统。机型选择只修改指引文字。
+
+<img src="docs/recovery.png" width="225" alt="启动与后台的两个恢复开关均关闭">　<img src="docs/devices.png" width="225" alt="选择 OPPO、小米、vivo 等手机系统">
 
 ## 刷剧中途遇到广告
 
