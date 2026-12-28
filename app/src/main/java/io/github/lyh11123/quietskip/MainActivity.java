@@ -31,6 +31,8 @@ public final class MainActivity extends Activity {
     private Button run, choose, access, feed;
     private TextView state, counts, recent, summary, modeHelp, feedbackHelp;
     private Switch mode, feedback;
+    private TextView instructions, battery, resumeHelp;
+    private Button deviceHelp;
 
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private GradientDrawable panel(int color) {
@@ -109,6 +111,10 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         prefs = getSharedPreferences("policy",MODE_PRIVATE);
+        // Do not let a change to a recovery option revive an expired run.
+        if (!SkipService.connected && prefs.getBoolean("enabled",false)
+                && !Startup.mayRestore(prefs,Startup.boot(this)))
+            prefs.edit().putBoolean("enabled",false).remove("runningBoot").apply();
         android.content.res.Configuration config = getResources().getConfiguration();
         boolean wide = config.screenWidthDp >= 700 && config.fontScale <= 1.4f;
         LinearLayout shell = column();
@@ -159,11 +165,27 @@ public final class MainActivity extends Activity {
 
         LinearLayout drama = card(right,0xffffffff);
         text(drama,"刷剧广告",18,INK,true);
-        text(drama,"横屏、竖屏都支持。等倒计时结束，看到明确提示才上滑。",14,GRAY,false).setTag("feedHelp");
+        text(drama,"横屏、竖屏分别查找当前的关闭控件。切换方向后重新识别，倒计时期间不上滑。",14,GRAY,false).setTag("feedHelp");
         feed = action(drama,"feed","",v -> feedPicker());
         feedback = toggleRow(drama,"feedback","自动反馈「广告密集」");
         feedbackHelp = text(drama,"",14,GRAY,false);
         action(drama,"help","遇到广告会怎么处理？",v -> rules());
+        LinearLayout background = card(wide ? left : right,0xffffffff);
+        text(background,"启动与后台",18,INK,true);
+        resumeOption(background,"onBoot","开机后恢复运行");
+        resumeOption(background,"onReconnect","服务重连后恢复运行");
+        resumeHelp=text(background,"",14,GRAY,false);
+        resumeHelp.setTag("resumeHelp");
+        LinearLayout device = card(right,0xffffffff);
+        text(device,"手机管家设置",18,INK,true);
+        deviceHelp=action(device,"deviceHelp","",v -> systemPicker());
+        instructions=text(device,"",14,GRAY,false);
+        instructions.setTag("instructions");
+        action(device,"appSettings","轻跳应用信息",v -> openSettings(
+                new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.fromParts("package",getPackageName(),null))));
+        action(device,"powerSettings","查看系统电池优化",v -> openSettings(
+                new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)));
+        battery=text(device,"",13,GRAY,false);
         text(right,"仅在本机处理，不联网、不截图。计数随进程重置，已发送只表示系统接受了请求。",13,GRAY,false);
 
         LinearLayout controls = column();
@@ -177,9 +199,51 @@ public final class MainActivity extends Activity {
         setContentView(shell);
     }
 
+    private void resumeOption(LinearLayout parent, String key, String label) {
+        Switch toggle=toggleRow(parent,key,label);
+        toggle.setChecked(prefs.getBoolean(key,false));
+        toggle.setOnCheckedChangeListener((button,request) -> {
+            if (request == prefs.getBoolean(key,false)) return;
+            if (!request) {
+                prefs.edit().putBoolean(key,false).apply();
+                update();
+                return;
+            }
+            toggle.setChecked(false);
+            String event=key.equals("onBoot") ? "重启手机并解锁后" : "同一次开机内，服务断开再连接时";
+            new AlertDialog.Builder(this).setTitle(label+"？")
+                    .setMessage(event+"，若之前正在运行，系统重新连接无障碍服务后会沿用原模式，包括你单独授权的广告反馈。手动暂停后不会恢复。\n\n此开关不代替系统自启动权限，无法保证后台常驻。")
+                    .setNegativeButton("取消",null)
+                    .setPositiveButton("允许恢复",(dialog,which) -> {
+                        prefs.edit().putBoolean(key,true).apply();
+                        toggle.setChecked(true);
+                        update();
+                    }).show();
+        });
+    }
+
+    private void systemPicker() {
+        String[] items=java.util.Arrays.copyOf(Startup.SYSTEMS,Startup.SYSTEMS.length+1);
+        items[items.length-1]="恢复自动识别";
+        new AlertDialog.Builder(this).setTitle("选择手机系统").setItems(items,(d,i)->{
+            if(i==Startup.SYSTEMS.length)prefs.edit().remove("deviceHelp").apply();
+            else prefs.edit().putInt("deviceHelp",i).apply();
+            update();
+        }).setNegativeButton("取消",null).show();
+    }
+    private void openSettings(Intent intent) {
+        try { startActivity(intent); }
+        catch (RuntimeException unavailable) {
+            try { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+            catch (RuntimeException missing) {
+                Toast.makeText(this,"请在手机设置中搜索自启动或应用耗电管理",Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     private void rules() {
         new AlertDialog.Builder(this).setTitle("刷剧识别说明")
-                .setMessage("倒计时还在\n等待文字变成明确的上滑提示。没有读到控件时不猜位置。\n\n广告正在播放\n优先按「跳过广告」。显示广告标记和上滑提示时，只在全屏且路径安全时上滑一次。\n\n已经打开广告菜单\n确认是「我不想看」面板后，优先选「关闭此条广告」。不会按普通的 ×、举报或购买。\n\n自动反馈\n需单独确认。只有轻跳刚打开的广告菜单中没有直接关闭选项时，才可能选择「广告密集」。\n\n画面没有反应\n先打开仅观察，看最近结果。部分版本不提供文字控件，或手势路径有按钮，需要手动处理。")
+                .setMessage("倒计时还在\n等待文字变成明确的上滑提示。没有读到控件时不猜位置。\n\n广告正在播放\n优先按「跳过广告」。显示广告标记和上滑提示时，只在全屏且路径安全时上滑一次。\n\n已经打开广告菜单\n旋转屏幕后重新核对按钮。确认是「我不想看」面板后，优先选「关闭此条广告」。不会按普通的 ×、举报或购买。\n\n自动反馈\n需单独确认。只有轻跳刚打开的广告菜单中没有直接关闭选项时，才可能选择「广告密集」。\n\n画面没有反应\n先打开仅观察，看最近结果。部分版本不提供文字控件，或手势路径有按钮，需要手动处理。")
                 .setPositiveButton("知道了",null).show();
     }
 
@@ -203,6 +267,14 @@ public final class MainActivity extends Activity {
         return current;
     }
     private void update() {
+        int choice=prefs.getInt("deviceHelp",-1);
+        boolean auto=choice<0 || choice>=Startup.SYSTEMS.length;
+        if (auto) choice=Startup.index(android.os.Build.BRAND,android.os.Build.MANUFACTURER);
+        deviceHelp.setText((auto?"自动识别":"已选择")+" · "+Startup.SYSTEMS[choice]+"　切换");
+        instructions.setText(auto ? Startup.guide(android.os.Build.BRAND,android.os.Build.MANUFACTURER) : Startup.instructions(choice));
+        battery.setText(Startup.battery(this)+"。它与厂商自启动分开管理，放宽限制可能增加耗电。");
+        resumeHelp.setText(Startup.boot(this)<0 ? "系统未提供开机计数，下次请手动开始。"
+                : "仅恢复之前运行中的模式。手动暂停始终有效。系统需保持无障碍授权并重新连接服务。");
         Set<String> allowed = selected();
         String pkg = prefs.getString("feedPackage", "");
         if ((!pkg.isEmpty() && !allowed.contains(pkg)) || (pkg.isEmpty() && prefs.getBoolean("feedback", false))) {
@@ -242,7 +314,10 @@ public final class MainActivity extends Activity {
         boolean active = prefs.getBoolean("enabled",false);
         if (!active && selected().isEmpty()) { picker(); return; }
         if (!active && !SkipService.connected) { explain(); return; }
-        prefs.edit().putBoolean("enabled",!active).apply();
+        SharedPreferences.Editor edit=prefs.edit().putBoolean("enabled",!active);
+        if(active)edit.remove("runningBoot");
+        else edit.putInt("runningBoot",Startup.boot(this));
+        edit.apply();
         update();
     }
     private String appTitle(String pkg) {

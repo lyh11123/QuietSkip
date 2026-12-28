@@ -68,6 +68,10 @@ public final class SkipService extends AccessibilityService
 
     @Override protected void onServiceConnected() {
         prefs = getSharedPreferences("policy", MODE_PRIVATE);
+        boolean requested = prefs.getBoolean("enabled",false);
+        Startup.onConnect(prefs,Startup.boot(this));
+        if (requested) result = prefs.getBoolean("enabled",false)
+                ? "服务已恢复，等待新的应用画面" : "服务重新连接，已暂停，请手动开始";
         prefs.registerOnSharedPreferenceChangeListener(this);
         connected(true);
         reset();
@@ -103,7 +107,19 @@ public final class SkipService extends AccessibilityService
         }
     }
 
-    @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) { reset(); }
+    @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
+        if (!"deviceHelp".equals(key) && !"onBoot".equals(key) && !"onReconnect".equals(key)) reset();
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        clearSample();
+        feed.finish();
+        feed.dirty();
+        countdownChecked = false;
+        if (feedApp != null && prefs != null && prefs.getBoolean("enabled",false))
+            schedule(SystemClock.uptimeMillis()+300);
+    }
+
     @Override public void onInterrupt() { reset(); }
     @Override public boolean onUnbind(Intent intent) {
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(this);
@@ -416,6 +432,13 @@ public final class SkipService extends AccessibilityService
         return dispatchGesture(gesture,null,null);
     }
 
+    static boolean sameScreen(AccessibilityNodeInfo root, String pkg, int id, Rect before) {
+        if (root.getWindowId() != id || !pkg.equals(root.getPackageName()) || before.isEmpty()) return false;
+        Rect frame = new Rect();
+        root.getBoundsInScreen(frame);
+        return before.equals(frame);
+    }
+
     private void inspect(String pkg, int id) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return;
@@ -425,6 +448,8 @@ public final class SkipService extends AccessibilityService
                 gate.cancel();
                 return;
             }
+            Rect frame = new Rect();
+            root.getBoundsInScreen(frame);
             target = Targets.find(root, pkg, id);
             if (target == null) return;
             // Re-read the active window. A moved, replaced or newly ambiguous button is stale.
@@ -434,6 +459,7 @@ public final class SkipService extends AccessibilityService
             if (current == null) { gate.cancel(); return; }
             AccessibilityNodeInfo check = null;
             try {
+                if (!sameScreen(current, pkg, id, frame)) { gate.cancel(); return; }
                 check = Targets.find(current, pkg, id);
                 if (check == null || !target.equals(check)) { gate.cancel(); return; }
                 if (!unlocked() || !permitted(pkg) || !Targets.fresh(check, current, pkg, id, before)) {
