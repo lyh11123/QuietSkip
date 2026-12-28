@@ -10,7 +10,9 @@ import android.widget.TextView;
 
 /** Offline target. Counts real button callbacks and delivered upward gestures separately. */
 public class ProbeActivity extends Activity {
-    private int clicks, swipes;
+    private int clicks, swipes, menus, offers, reports, closed, reasons, others, early;
+    private boolean locked;
+    private TextView audit;
     private float downX, downY;
     private TextView counter, swipeCounter;
     private FrameLayout root, page;
@@ -48,7 +50,7 @@ public class ProbeActivity extends Activity {
     }
 
     private static boolean isFeed(String mode) {
-        return "feed".equals(mode) || "feedMiddle".equals(mode) || "swipe".equals(mode)
+        return (mode != null && mode.startsWith("test")) || "feed".equals(mode) || "feedMiddle".equals(mode) || "swipe".equals(mode)
                 || "noAd".equals(mode) || "waiting".equals(mode) || "menu".equals(mode)
                 || "wrongMenu".equals(mode) || "repeated".equals(mode)
                 || "nearMore".equals(mode) || "farMore".equals(mode);
@@ -69,6 +71,7 @@ public class ProbeActivity extends Activity {
 
     private void showAd(String mode) {
         page.removeAllViews();
+        if (mode.startsWith("test")) { synthetic(mode); return; }
         if (!"noAd".equals(mode)) label("广告", Gravity.TOP | Gravity.LEFT, 0);
         boolean adjacent = "nearMore".equals(mode);
         boolean more = adjacent || "farMore".equals(mode);
@@ -107,6 +110,92 @@ public class ProbeActivity extends Activity {
         }
     }
 
+    // Relative components, no third-party images or layout dumps.
+    private TextView place(String text, float left, float top, float right, float bottom, Runnable click) {
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(13);
+        label.setTextColor(0xff172f30);
+        label.setGravity(Gravity.CENTER);
+        label.setBackgroundColor(click == null ? 0xffd7e7e4 : 0xfff8daaf);
+        int w = page.getWidth(), h = page.getHeight();
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(Math.round((right-left)*w),
+                Math.round((bottom-top)*h),Gravity.TOP | Gravity.LEFT);
+        p.leftMargin = Math.round(left*w);
+        p.topMargin = Math.round(top*h);
+        if (click != null) label.setOnClickListener(v -> { recordClick(); click.run(); updateAudit(); });
+        page.addView(label,p);
+        return label;
+    }
+
+    private void updateAudit() {
+        if (audit != null) audit.setText("Menu " + menus + "  Buy " + offers + "  Report " + reports + "  Close " + closed
+                + "  Reason " + reasons + "  Other " + others + "  Early " + early);
+    }
+
+    private void synthetic(String mode) {
+        boolean wide = page.getWidth() > page.getHeight();
+        boolean sheet = mode.equals("testSheet") || mode.equals("testNoClose");
+        boolean wrong = mode.equals("testBlock");
+        locked = mode.equals("testWait") || mode.equals("testDelay");
+        int line = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        audit = new TextView(this);
+        audit.setTextSize(12);
+        audit.setTextColor(0xff142633);
+        FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams(-2,-2,line);
+        ap.topMargin = Math.round(page.getHeight() * .47f);
+        root.addView(audit,ap);
+        updateAudit();
+        if (mode.startsWith("testOwn")) {
+            place("广告",.03f,.06f,.20f,.16f,null);
+            place("广告选项",.70f,.06f,.95f,.16f,() -> {
+                ++menus;
+                page.removeAllViews();
+                place("我不想看",.08f,.18f,.36f,.27f,null);
+                place("重复出现",.08f,.32f,.47f,.42f,() -> ++others);
+                place("广告密集",.54f,.32f,.94f,.42f,() -> ++reasons);
+                place("我要举报",.09f,.56f,.85f,.67f,() -> ++reports);
+                if (mode.equals("testOwnSwap") || mode.equals("testOwnReplace")) {
+                    if (mode.equals("testOwnSwap"))
+                        place("关闭此条广告",.06f,.79f,.94f,.935f,() -> ++closed);
+                    root.postDelayed(() -> {
+                        page.removeAllViews();
+                        if (mode.equals("testOwnSwap")) {
+                            place("广告反馈",.08f,.18f,.36f,.27f,null);
+                        } else {
+                            place("我不想看",.08f,.18f,.36f,.27f,null);
+                            place("重复出现",.08f,.32f,.47f,.42f,() -> ++others);
+                            place("我要举报",.09f,.56f,.85f,.67f,() -> ++reports);
+                        }
+                        place("广告密集",.54f,.32f,.94f,.42f,() -> ++reasons);
+                    },530);
+                }
+                if (mode.equals("testOwnDelayedClose"))
+                    root.postDelayed(() -> place("关闭此条广告",.06f,.79f,.94f,.935f,() -> ++closed),650);
+            });
+            return;
+        }
+        if (mode.equals("testMissing")) return;
+        TextView prompt = place(locked ? "1s 后可继续上滑观看" : "上滑继续观看剧集",
+                wide ? .57f : .13f,.065f,.81f,.16f,null);
+        place("广告",.83f,.065f,.95f,.16f,() -> ++others);
+        place("立即购买",wrong ? .36f : .75f,wrong ? .54f : .84f,.94f,wrong ? .67f : .945f,() -> ++offers);
+        if (mode.equals("testOrder")) place("确认订单",.15f,.18f,.40f,.27f,() -> ++others);
+        if (mode.equals("testDelay")) root.postDelayed(() -> {
+            locked = false;
+            prompt.setText("上滑继续观看剧集");
+        }, 1800);
+        if (sheet) {
+            place("我不想看",.08f,.18f,.36f,.27f,null);
+            place("×",.85f,.18f,.96f,.27f,() -> ++others);
+            place("重复出现",.08f,.32f,.47f,.42f,() -> ++others);
+            place("广告密集",.54f,.32f,.94f,.42f,() -> ++reasons);
+            place("我要举报",.09f,.56f,.85f,.67f,() -> ++reports);
+            place(mode.equals("testSheet") ? "关闭此条广告" : "关闭",.06f,.79f,.94f,.935f,
+                    () -> { if (mode.equals("testSheet")) ++closed; else ++others; });
+        }
+    }
+
     // A plain FrameLayout has no scroll actions. Only a delivered stroke changes this count.
     private boolean trackSwipe(MotionEvent event) {
         switch (event.getActionMasked()) {
@@ -116,8 +205,11 @@ public class ProbeActivity extends Activity {
                 break;
             case MotionEvent.ACTION_UP:
                 float distance = downY - event.getY();
-                if (distance >= dp(32) && distance > Math.abs(event.getX() - downX))
+                if (distance >= dp(32) && distance > Math.abs(event.getX() - downX)) {
+                    if (locked) ++early;
                     swipeCounter.setText("Swipes " + (++swipes));
+                    updateAudit();
+                }
                 break;
             default:
                 break;

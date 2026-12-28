@@ -12,6 +12,19 @@
 - [baidu0013/hongguo-short-drama-gkd](https://github.com/baidu0013/hongguo-short-drama-gkd) 和 [ys8952/gkd-subscription](https://github.com/ys8952/gkd-subscription) 提供上滑提示、倒计时等可见文案的场景线索。参考 [ganlinte/GKD-subscription issue #368](https://github.com/ganlinte/GKD-subscription/issues/368) 中的连续误滑问题设计反例。 / Public wording and reports of unintended scrolling informed the synthetic cases.
 - 三点菜单和反馈操作来自使用需求。对照[社区讨论](https://weibo.com/2/detail/5376387984656490)理解反馈文案，真实版本可能变化。没有复制上述项目的脚本、规则、选择器、素材或 APK。 / Menu behavior is based on a user request and anecdotal reports. Wording can vary. No external scripts, rule sets, selectors, assets or APKs were copied.
 
+## v0.3.0 场景核对 / Scenario review
+
+以下资料只用于抽象测试场景和识别容易误触的界面。链接保留原作者及页面所列许可。仓库未复制或分发这些截图、规则、模型或代码。测试页使用独立构建的本地控件。
+
+These public examples informed the failure cases. Their authors retain their rights under the terms at each link. The fixture uses original native controls. No screenshots, rules, models or code from these examples are included.
+
+- [songxialixue/qingtiao #5](https://github.com/songxialixue/qingtiao/issues/5) · 倒计时变化 / Countdown transitions.
+- [Lin-arm/GKD_subscription #215](https://github.com/Lin-arm/GKD_subscription/issues/215) · 横屏控件缺失 / Missing controls in landscape.
+- [rddmwmddr/android-ad-cleaner #1563](https://github.com/rddmwmddr/android-ad-cleaner/issues/1563) · 菜单遮住播放器 / Menu overlays.
+- [TG-Twilight/AWAvenue-Ads-Rule #225](https://github.com/TG-Twilight/AWAvenue-Ads-Rule/issues/225) · [澎湃新闻](https://www.thepaper.cn/newsDetail_forward_34142896) · 摇动、误触风险 / Accidental interactions.
+- [madeye/vlm-bench · gt_check.png](https://github.com/madeye/vlm-bench/blob/main/gt_check.png) · 诱导滑动与继续观看的区别 / Distinguishing promotional swipe targets from player controls.
+- [rddmwmddr/android-ad-cleaner · store-before.png](https://github.com/rddmwmddr/android-ad-cleaner/blob/main/images/store-before.png) · 安装类按钮干扰 / Install actions competing with other controls.
+
 ## 复用的构建工具 / Reused build tools
 
 - `Build.ps1`、`Prepare-Tools.ps1`、`Verify.ps1`、`Test-Android.ps1`、`test/android/pom.xml`、`tools/SignApk.java` 和持续集成流程使用或改编了 [PointRunner 的 Android 构建工具](https://github.com/lyh11123/PointRunner/tree/0546b76238008044b3b07319b0799a6df28db78d/android)。版权归 lyh11123（2026），按 [MIT](LICENSE) 保留原文。更改包括独立签名、输出文件和测试目录。
@@ -20,6 +33,8 @@
 ## 平台文档 / API references
 
 - [Android AccessibilityService](https://developer.android.com/reference/android/accessibilityservice/AccessibilityService)
+- [AccessibilityServiceInfo](https://developer.android.com/reference/android/accessibilityservice/AccessibilityServiceInfo)
+- [Android accessibility guidance](https://developer.android.com/guide/topics/ui/accessibility/apps)
 - [AccessibilityNodeInfo](https://developer.android.com/reference/android/view/accessibility/AccessibilityNodeInfo)
 - [Package visibility](https://developer.android.com/training/package-visibility/declaring)
 - [Android app signing](https://developer.android.com/studio/publish/app-signing)
@@ -37,4 +52,4 @@
 - [actions/checkout](https://github.com/actions/checkout/tree/3d3c42e5aac5ba805825da76410c181273ba90b1) · GitHub and contributors · [MIT](https://github.com/actions/checkout/blob/3d3c42e5aac5ba805825da76410c181273ba90b1/LICENSE)
 
 上述工具仅用于构建或测试，不随安装包分发。主页图片来自本项目运行在空白 [Android-x86](https://www.android-x86.org/) 虚拟机中的界面，虚拟机使用 [QEMU](https://www.qemu.org/)。
-These tools are used at build or test time and are not shipped inside the APK. The screenshot shows this project running in an isolated Android-x86 guest on QEMU.
+These tools are used at build or test time and are not shipped inside the APK. The screenshots show this project running in an isolated Android-x86 guest on QEMU.
