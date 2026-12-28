@@ -301,6 +301,74 @@ public class FeedTest {
         AccessibilityNodeInfo n=root(children);
         return FeedTargets.read(n,"sample",n.getWindowId(),true,true);
     }
+
+    @Test public void topPromptsFollowEitherEdgeOrStackOutsideTheGesturePath() {
+        // Landscape video with black side bars. The badge is on the left.
+        assertEquals("SWIPE",wide(false,false,box("广告",true,192,60,286,116),
+                box("上滑继续观看剧集",false,296,60,596,116),buy()));
+        for (int offset : new int[]{28,382}) {
+            assertEquals("SWIPE",action(false,false,
+                    box("广告",true,offset,58,offset+126,112),
+                    box("上滑继续观看剧集",false,28,124,508,181),
+                    node("立即购买",338,820,true)));
+        }
+        assertEquals("SWIPE",wide(false,false,box("广告",true,1110,104,1210,144),
+                box("上滑继续观看剧集",false,871,40,1210,98),buy()));
+        assertEquals("NONE",wide(true,false,box("广告",true,192,60,286,116),
+                box("上滑继续观看剧集",false,296,60,596,116),node("1s 后可继续上滑观看",912,54,false)));
+        assertEquals("NONE",action(false,false,box("广告",true,40,30,165,80),
+                box("上滑继续观看剧集",false,240,95,512,150)));
+        assertEquals("NONE",action(false,false,box("广告",true,41,30,165,80),
+                box("上滑继续观看剧集",false,38,196,430,244)));
+        assertEquals("NONE",wide(false,false,box("广告",true,578,90,680,147),
+                box("上滑继续观看剧集",false,692,90,922,147),buy()));
+    }
+
+    @Test public void closeFollowsTheActualSheetInBothOrientations() {
+        // A centered portrait sheet uses full-width stacked reasons and a short close row.
+        AccessibilityNodeInfo direct = box("关闭此条广告",true,24,557,516,627);
+        AccessibilityNodeInfo frame = root(
+                box("我不想看",false,24,84,200,149),
+                box("重复出现",true,24,188,516,264),box("广告密集",true,24,286,516,353),
+                box("我要举报",true,24,377,516,454),direct);
+        FeedTargets portrait = FeedTargets.read(frame,"sample",frame.getWindowId(),false,false);
+        try {
+            assertEquals(FeedTargets.Action.CLOSE, portrait.action);
+            assertEquals(new Rect(24,557,516,627),portrait.button);
+            assertEquals(direct,portrait.target());
+        } finally { portrait.release(); }
+        // A narrow side panel on either side of a landscape video.
+        for (int left : new int[]{48,862}) {
+            assertEquals("CLOSE",wide(false,false,
+                    box("我不想看",false,left,50,left+246,105),
+                    box("不感兴趣",true,left,115,left+195,166),
+                    box("广告密集",true,left+204,115,left+409,166),
+                    box("我要举报",true,left,185,left+409,246),
+                    box("关闭此条广告",true,left,305,left+409,374)));
+        }
+        // Wide options cannot become automatic feedback when the close is missing.
+        assertEquals("NONE",action(true,true,node("我不想看",47,91,false),
+                node("重复出现",50,191,true),box("广告密集",true,24,289,516,353),
+                node("我要举报",39,412,true)));
+    }
+
+    @Test public void conflictingControlsNearAdTargetsFailClosedInAnyLayout() {
+        assertEquals("NONE",wide(true,true,heading(),other(),dense(),closeAd(),
+                node("不相关",442,577,true)));
+        assertEquals("NONE",wide(true,true,heading(),other(),dense(),closeAd(),
+                node("举报此内容",104,521,true)));
+        assertEquals("NONE",wide(true,true,heading(),other(),dense(),closeAd(),
+                node("查看",380,516,true)));
+        assertEquals("NONE",action(false,false,badge(),skip(),node("了解详情",395,829,true)));
+        assertEquals("NONE",action(true,true,node("我不想看",35,57,false),
+                node("重复出现",24,160,true),node("广告密集",312,160,true),node("查看",312,160,true)));
+        assertEquals("NONE",wide(false,false,node("我不想看",85,60,false),
+                node("广告密集",240,148,true),node("我要举报",98,222,true),
+                box("关闭此条广告",true,966,384,1270,462)));
+        assertEquals("NONE",action(true,false,box("广告",true,395,30,515,74),
+                node("跳过广告",365,38,true)));
+        assertEquals("NONE",action(true,false,badge(),menu(),node("跳过广告",370,50,true)));
+    }
     @Test public void sameWindowSheetCannotChangeItsIdentityOrDowngradeFromClose() {
         AccessibilityNodeInfo h=node("我不想看",32,160,false);
         AccessibilityNodeInfo r=node("广告密集",280,410,true);

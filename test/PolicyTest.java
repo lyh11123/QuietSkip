@@ -19,6 +19,13 @@ public final class PolicyTest {
         check(!Policy.label("跳过广告", "删除"), "conflicting description");
         check(Policy.corner(540,960,420,32,520,80), "small top-right");
         check(Policy.corner(540,960,15,32,150,90), "small top-left");
+        for (int[] wh : new int[][]{{540,960},{960,540},{2760,1256},{1256,2760}}) {
+            int w = wh[0], h = wh[1], x = w/12, y = h/16, bw = w/5, bh = h/10;
+            check(Policy.corner(w,h,x,h-y-bh,x+bw,h-y), "bottom-left after rotation");
+            check(Policy.corner(w,h,w-x-bw,h-y-bh,w-x,h-y), "bottom-right after rotation");
+            check(!Policy.corner(w,h,w/2-bw/2,h-y-bh,w/2+bw/2,h-y), "bottom-center banner");
+            check(!Policy.corner(w,h,w-x-bw,h*7/10,w-x,h*8/10), "not a corner");
+        }
         for (int[] b : new int[][]{{0,0,540,960},{0,0,540,48},{10,20,10,21},
                 {400,25,539,480},{220,15,320,63},{420,600,520,648},
                 {-1,0,50,30},{420,0,600,48},{420,-1,520,6},{30,10,29,49}}) {

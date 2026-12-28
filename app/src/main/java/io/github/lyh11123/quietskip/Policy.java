@@ -15,7 +15,7 @@ final class Policy {
     static boolean corner(int width, int height, int x, int y, int right, int bottom) {
         return width > 0 && height > 0 && x >= 0 && y >= 0 && right > x && bottom > y
                 && right <= width && bottom <= height && right - x <= width * .38
-                && bottom - y <= height * .16 && bottom <= height * .25
+                && bottom - y <= height * .16 && (bottom <= height * .25 || y >= height * .75)
                 && (right <= width * .45 || x >= width * .55);
     }
 
