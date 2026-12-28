@@ -28,9 +28,9 @@ import java.util.Set;
 public final class MainActivity extends Activity {
     private static final int INK = 0xff182d2a, TEAL = 0xff066355, GRAY = 0xff465b59;
     private SharedPreferences prefs;
-    private Button run, choose, access;
+    private Button run, choose, access, feed;
     private TextView state, counts;
-    private Switch mode;
+    private Switch mode, feedback;
 
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private GradientDrawable panel(int color) {
@@ -74,12 +74,13 @@ public final class MainActivity extends Activity {
         box.setPadding(dp(20), dp(20), dp(20), dp(36));
         scroll.addView(box);
         text(box, "轻跳  QuietSkip", 28, INK, true);
-        text(box, "只识别启动页角落的「跳过广告」和「Skip ad」。", 15, GRAY, false);
+        text(box, "默认只检查已选应用的开屏广告。刷剧时可另选一个应用。", 15, GRAY, false);
         state = text(box, "", 18, TEAL, true);
         counts = text(box, "", 14, GRAY, false);
         run = action(box, "", v -> toggle());
         run.setTag("run");
         choose = action(box, "", v -> picker());
+        choose.setTag("choose");
         access = action(box, "", v -> explain());
         mode = new Switch(this);
         mode.setTag("observe");
@@ -95,9 +96,22 @@ public final class MainActivity extends Activity {
         });
         box.addView(mode, new LinearLayout.LayoutParams(-1, -2));
         text(box, "建议先开启仅观察，在目标应用试一次，再回来查看识别次数。关闭仅观察后，需手动开始自动跳过。", 15, GRAY, false);
-        text(box, "作用范围", 16, INK, true);
-        text(box, "只在选中应用的启动页检查最多 3.5 秒。控件不明确时放弃。某些应用不会暴露按钮，可能无法识别。请勿选择支付、银行等敏感应用。", 14, GRAY, false);
-        text(box, "不联网，不保存屏幕内容。计数仅在本次进程中有效，发送点击不代表广告已关闭。", 14, GRAY, false);
+        text(box, "刷剧广告 · 可选", 17, INK, true);
+        text(box, "只选短剧应用。它在前台时，轻跳会随界面变化检查广告。优先点明确的跳过按钮，其次按提示上滑。", 14, GRAY, false);
+        feed = action(box, "", v -> feedPicker());
+        feed.setTag("feed");
+        feed.setAllCaps(false);
+        feedback = new Switch(this);
+        feedback.setTag("feedback");
+        feedback.setText("自动反馈广告密集");
+        feedback.setTextSize(17);
+        feedback.setTextColor(INK);
+        feedback.setMinHeight(dp(56));
+        box.addView(feedback, new LinearLayout.LayoutParams(-1, -2));
+        text(box, "开启后，无法直接跳过或上滑时，自动模式可代你向该应用提交广告反馈。仅观察时不执行操作。修改设置后需重新开始。", 14, GRAY, false);
+        text(box, "使用提醒", 16, INK, true);
+        text(box, "开屏检查最多 3.5 秒。无法识别控件时放弃。请勿选择支付、银行等敏感应用。", 14, GRAY, false);
+        text(box, "轻跳不联网，不保存屏幕内容。计数仅在本次进程中有效，已发送不代表操作成功。", 14, GRAY, false);
         setContentView(scroll);
     }
 
@@ -114,12 +128,24 @@ public final class MainActivity extends Activity {
         return current;
     }
     private void update() {
+        Set<String> allowed = selected();
+        String pkg = prefs.getString("feedPackage", "");
+        if ((!pkg.isEmpty() && !allowed.contains(pkg)) || (pkg.isEmpty() && prefs.getBoolean("feedback", false))) {
+            prefs.edit().remove("feedPackage").remove("feedback").putBoolean("enabled", false).apply();
+            pkg = "";
+        }
+        feed.setEnabled(!allowed.isEmpty());
+        feed.setText(allowed.isEmpty() ? "请先在上方选择应用" : pkg.isEmpty() ? "刷剧广告    ·    已关闭" : "刷剧广告    ·    " + appTitle(pkg));
+        feedback.setEnabled(!pkg.isEmpty());
+        feedback.setOnCheckedChangeListener(null);
+        feedback.setChecked(prefs.getBoolean("feedback", false));
+        feedback.setOnCheckedChangeListener((v, checked) -> changeFeedback());
         boolean active = prefs.getBoolean("enabled", false);
         boolean observe = prefs.getBoolean("observe", true);
-        int n = selected().size();
+        int n = allowed.size();
         boolean ready = SkipService.connected && n != 0;
         String status = n == 0 ? "请先选择应用" : !SkipService.connected ? "等待无障碍服务"
-                : !active ? "已暂停" : observe ? "观察中 · 不点击" : "自动跳过已开启";
+                : !active ? "已暂停" : observe ? "观察中 · 不执行操作" : "自动跳过已开启";
         state.setText(status);
         counts.setText("本次运行    观察命中 " + SkipService.observed + "    已发送 " + SkipService.sent);
         choose.setText("选择应用    ·    已选 " + n + " 个");
@@ -135,9 +161,59 @@ public final class MainActivity extends Activity {
         prefs.edit().putBoolean("enabled", !active).apply();
         update();
     }
+    private String appTitle(String pkg) {
+        try {
+            String label = getPackageManager().getApplicationInfo(pkg, 0)
+                    .loadLabel(getPackageManager()).toString().replaceAll("[\\p{Cntrl}\\p{Cf}]", " ");
+            if (!label.equals(pkg)) return label.substring(0, Math.min(32, label.length())) + "\n" + pkg;
+        } catch (android.content.pm.PackageManager.NameNotFoundException | SecurityException ignored) {}
+        return pkg;
+    }
+
+    private void feedPicker() {
+        ArrayList<String> ids = new ArrayList<>(selected());
+        Collections.sort(ids);
+        if (ids.remove("com.phoenix.read")) ids.add(0, "com.phoenix.read");
+        ids.add(0, "");
+        String[] labels = new String[ids.size()];
+        labels[0] = "关闭刷剧广告处理";
+        for (int i = 1; i < ids.size(); i++) labels[i] = appTitle(ids.get(i));
+        int current = Math.max(0, ids.indexOf(prefs.getString("feedPackage", "")));
+        new AlertDialog.Builder(this).setTitle("仅选一个短剧应用")
+                .setSingleChoiceItems(labels, current, null)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存并暂停", (d, which) -> {
+                    int row = ((AlertDialog) d).getListView().getCheckedItemPosition();
+                    if (row < 0) return;
+                    String pkg = ids.get(row);
+                    prefs.edit().putString("feedPackage", selected().contains(pkg) ? pkg : "")
+                            .putBoolean("feedback", false).putBoolean("enabled", false).apply();
+                    update();
+                }).show();
+    }
+
+    private void changeFeedback() {
+        String pkg = prefs.getString("feedPackage", "");
+        if (!feedback.isChecked()) {
+            prefs.edit().putBoolean("feedback", false).putBoolean("enabled", false).apply();
+            update();
+            return;
+        }
+        feedback.setChecked(false);
+        if (!selected().contains(pkg)) { update(); return; }
+        new AlertDialog.Builder(this).setTitle("允许提交广告反馈？")
+                .setMessage(appTitle(pkg) + "\n\n开启后，自动模式可代你在广告菜单选择「广告密集」，向该应用提交反馈。这可能影响账号的广告推荐。仅观察时不会提交。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("允许并暂停", (d, which) -> {
+                    boolean valid = pkg.equals(prefs.getString("feedPackage", "")) && selected().contains(pkg);
+                    prefs.edit().putBoolean("feedback", valid).putBoolean("enabled", false).apply();
+                    update();
+                }).show();
+    }
+
     private void explain() {
         new AlertDialog.Builder(this).setTitle("开启前请确认")
-                .setMessage("工作时会接收窗口切换信息。仅在你选择的应用启动时，短暂检查界面控件并查找明确的跳过广告按钮。自动模式会代你点击一次。\n\n在系统设置中找到「轻跳 QuietSkip」，打开服务后返回此处开始。可以随时关闭。")
+                .setMessage("工作时会接收窗口切换信息并短暂检查已选应用的开屏控件。刷剧应用在前台时，还会随界面变化检查广告。自动模式优先点明确的跳过按钮，其次按提示上滑，最后才可能提交你另行允许的广告反馈。仅观察时不执行操作。\n\n在系统设置中找到「轻跳 QuietSkip」，打开服务后返回此处开始。可以随时关闭。")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("前往无障碍设置", (d, which) -> {
                     try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
@@ -175,7 +251,9 @@ public final class MainActivity extends Activity {
             for (String old : prefs.getStringSet("packages", Collections.<String>emptySet()))
                 edit.remove("installed." + old);
             for (String pkg : draft) edit.putLong("installed." + pkg, installation.get(pkg));
-            edit.putStringSet("packages", draft).putBoolean("enabled", false).apply();
+            String feedId = prefs.getString("feedPackage", "");
+            if (!draft.contains(feedId) || !selected().contains(feedId)) edit.remove("feedPackage");
+            edit.putStringSet("packages", draft).putBoolean("feedback", false).putBoolean("enabled", false).apply();
             update();
         }).show();
     }
