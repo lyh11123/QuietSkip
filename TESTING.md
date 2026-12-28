@@ -62,3 +62,26 @@ Check after 8 seconds. For `repeated`, allow at least 8 more seconds after the f
 
 **范围 / Scope**　框架模拟只验证策略与控件行为，不证明真机兼容性、续航或广告覆盖率。
 JVM framework tests cannot establish physical-device compatibility, battery impact or ad coverage.
+
+## v0.3.0 复测 / Regression results
+
+`Verify.ps1` 通过 63 项开屏策略检查、31 项刷剧会话检查、35 个 Android 框架测试。策略检查与框架用例的计量方式不同。Android 9 隔离模拟器接收安装包实际操作，未使用真实账号。下表是同一测试应用在 540 × 960 与 960 × 540 两种方向的结果。用上面的命令替换 `mode`，每次启动等待 8–10 秒。菜单阳性测试之间留足一分钟并返回普通内容。
+
+`Verify.ps1` passed 63 splash policy checks, 31 feed-session checks and 35 Android framework tests. The table shows actions received by the synthetic Android 9 fixture at 540 × 960 and 960 × 540. Use each mode with the command above and allow 8–10 seconds per launch. Space positive menu cases by at least a minute with ordinary content in between. No live accounts were used.
+
+| mode | 场景 / Scenario | 竖屏 / Portrait | 横屏 / Landscape |
+| --- | --- | --- | --- |
+| testDelay | 先倒计时，1.8 秒后变为可上滑提示 / countdown, then ready | Swipes 1, Early 0 | Swipes 1, Early 0 |
+| testWait | 倒计时不结束 / frozen timer | 0 | 0 |
+| testSheet | 已有反馈面板，背景提示可滑 / open sheet above player | Close 1 | Close 1 |
+| testNoClose | 只有普通关闭和 × / generic dismiss controls | 0 | 0 |
+| testBlock | 购买按钮横跨手势路径 / purchase in the path | 0 | 0 |
+| testOrder | 订单确认 / checkout | 0 | 0 |
+| testMissing | 没有可识别控件 / no ad nodes | 0 | 0 |
+| testOwnDelayedClose | 已授权，打开面板 650 ms 后出现关闭动作 / delayed close with consent | Menu 1, Close 1, Reason 0 | Menu 1, Close 1, Reason 0 |
+| testOwn | 已授权，无直接关闭选项，冷却结束 / eligible feedback after cooldown | Menu 1, Reason 1 | Menu 1, Reason 1 |
+| testOwn | 冷却中再次尝试 / repeat during cooldown | 0 | 0 |
+
+所有未列出的动作计数均为零，包括 Buy、Report 和 Other。Clicks 为各按钮点击之和。另在竖屏暂停后复测 testDelay 与 testSheet，点击和上滑均为零。测试页只更新本地计数。真实应用可能不暴露文字控件，纯图片、手势与系统限制仍需手动验证。
+
+All unlisted action counters, including Buy, Report and Other, stayed at zero. Clicks is the sum of received button actions. Paused portrait rechecks of testDelay and testSheet also produced no clicks or swipes. The fixture updates local counters only. Real accessibility trees, image-only ads and device-specific behavior still need hands-on verification.

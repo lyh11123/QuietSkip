@@ -1,41 +1,49 @@
 # QuietSkip · 轻跳
 
-[简体中文](README.md) · [Download](https://github.com/lyh11123/QuietSkip/releases) · [Build](BUILD.md) · [Sources and licenses](THIRD_PARTY_NOTICES.md)
+[简体中文](README.md) · [Android preview](https://github.com/lyh11123/QuietSkip/releases/tag/v0.3.0) · [Test matrix](TESTING.md) · [Build](BUILD.md) · [Credits and licenses](THIRD_PARTY_NOTICES.md)
 
-QuietSkip is an offline, opt-in Android helper for splash ads and optional in-feed ads. Start in observation mode to see whether it can identify a skip button without pressing it. No manual coordinates, rule imports or subscriptions are required.
+QuietSkip handles explicit splash-ad controls in the Android apps you select. It can also help with in-feed ads in one drama app. There are no coordinates to enter or rule subscriptions to manage. **Fresh installs are paused with an empty app list, observation on, and feedback off.**
 
-**Android 8.0 or newer. Chinese interface. Preview release.** The initial list is empty, automation is off, and observation mode is selected.
+> [LiTiaotiao (李跳跳), documented by rongzhiy](https://github.com/rongzhiy/LiTiaotiao), inspired the splash-ad workflow. QuietSkip implements its own logic and includes no LiTiaotiao code, rules or APKs. [All credits](THIRD_PARTY_NOTICES.md)
 
-> **Design credit**
->
-> [LiTiaotiao (李跳跳)](https://github.com/rongzhiy/LiTiaotiao), documented in rongzhiy’s guide, inspired QuietSkip’s splash-ad feature. QuietSkip uses its own matching logic and includes no LiTiaotiao code, rules or APKs. See [Sources and licenses](THIRD_PARTY_NOTICES.md).
+## Try observation first
 
-## First run
+Android 8.0 or newer. The interface is in Chinese. Download [QuietSkip-v0.3.0.apk](https://github.com/lyh11123/QuietSkip/releases/download/v0.3.0/QuietSkip-v0.3.0.apk) and compare its hash with [SHA256SUMS.txt](https://github.com/lyh11123/QuietSkip/releases/download/v0.3.0/SHA256SUMS.txt). In Windows PowerShell, run `Get-FileHash .\QuietSkip-v0.3.0.apk -Algorithm SHA256`.
 
-<img src="docs/start.png" width="284" alt="Initial state with no selected applications and observation enabled">
+1. Tap **选择应用** (Select apps). Select a non-system app with a launcher icon, then tap **保存并暂停** (Save and pause). Avoid banking, payment, authentication and messaging apps.
+2. For in-feed support, tap **选择刷剧应用** (Select drama app) and choose one of those apps again. For example, [Hongguo](https://sj.qq.com/appdetail/com.phoenix.read) uses `com.phoenix.read`. Skip this step for splash ads alone.
+3. Tap **无障碍设置** (Accessibility settings). Review the prompt, then enable **轻跳 QuietSkip** manually if you agree. Respect device and administrator restrictions.
+4. Keep **仅观察** (Observe only) on and tap **开始观察**. Return Home, open the target and wait for an ad. Back in QuietSkip, check **最近结果** (Last result) and **观察命中** (Observations). Observation sends no tap, swipe or feedback.
+5. If detection works for your screens, turn observation off and tap **开始自动跳过** (Start automation). The bottom button **暂停轻跳** pauses the service. Start again after edits. Select **关闭刷剧广告处理** to return to splash ads only.
 
-1. Download `QuietSkip-v0.2.0.apk` from this project's releases. Compare its SHA-256 with `SHA256SUMS.txt`. On Windows run `Get-FileHash .\QuietSkip-v0.2.0.apk -Algorithm SHA256`.
-2. Tap **选择应用** to select one non-sensitive, non-system app with a launcher entry. Save with **保存并暂停**. Avoid banking, payments, authentication and private messages.
-3. Read the disclosure under **无障碍设置**. If you consent, enable the QuietSkip accessibility service in Android settings and return. Respect any restrictions set by your device administrator.
-4. Keep **仅观察** on. Tap **开始观察**, go to the launcher, open the chosen app and return. An increase in **观察命中** means a button matched without a click.
-5. To enable automatic clicks, turn **仅观察** off and press **开始自动跳过**. Leave QuietSkip in the background. Saving the app list or switching modes pauses it.
+Before upgrading, pause the app. After upgrading, check your selections and feedback consent, then try observation again.
 
-Press **暂停轻跳** to pause. Disable the service in Android settings to revoke access. Clear app data to remove saved choices. Statistics are process-local. A sent request does not confirm dismissal.
+<img src="docs/start.png" width="216" alt="Portrait onboarding with an empty selection">　<img src="docs/landscape.png" width="515" alt="Wide layout with two columns and a persistent action bar">
 
-## Optional drama feed
+## During an episode
 
-Choose a single app under **刷剧广告** from the list you already approved. For [Hongguo](https://sj.qq.com/appdetail/com.phoenix.read), check the package name `com.phoenix.read`. Save, start observation again and try an ad. Counts cover both splash and feed matches. Other apps keep splash-only behavior.
+| On screen | Automatic behavior |
+| --- | --- |
+| A countdown such as “1s 后可继续上滑观看” | Wait for an explicit ready signal. A timer alone cannot authorize an action. |
+| An ad badge beside “上滑继续观看剧集” or a supported lower-screen drama prompt | Prefer a unique explicit “跳过广告” or “Skip ad” button. Otherwise swipe upward once through a clear central path on a single near-fullscreen display, in either orientation. |
+| The “我不想看” ad sheet is open | Check its title, reasons, controls and layout. Prefer “关闭此条广告” (close this ad). Never select a generic ×, purchase, report or unrelated reason. Suppress the player behind the sheet. |
+| An ad badge alone, missing controls, an obstructed gesture path, a changed window or checkout text | Abandon the action. No blind coordinate taps. |
 
-1. With a visible **广告** badge the service first tries one explicit, small **跳过广告** or **Skip ad** button at any position.
-2. Otherwise a lower **上滑继续看短剧** or **上滑继续观看短剧** prompt and the badge can trigger a single upward gesture in a near-full-screen portrait window on a single display. Avoid touching the screen during the gesture.
-3. **自动反馈广告密集** is separately confirmed and off by default. It may submit feedback that affects recommendations. The service opens a dedicated ad menu or a recognized overflow button beside the ad badge. Within 2.4 seconds it requires the **广告反馈** heading and a unique **广告密集** or **广告太密集** action. A mismatched menu may need to be closed manually. Menu requests are limited to one per minute within the process. Reselecting apps clears this consent.
+**Frequency feedback is optional and off by default.** Skipping, swiping and closing the current ad work without it. A second confirmation enables **自动反馈「广告密集」**, which may send feedback to the selected app and affect recommendations. QuietSkip may open a recognizable ad menu when no direct action is available. It can choose “广告密集” or “广告太密集” only in a menu it just opened, when the reason is unambiguous and no direct close option is visible. An unfamiliar menu may need manual dismissal. Reselecting the target requires consent again.
 
-Observation never sends gestures or feedback. Two matching samples are required. After an action the service waits for ordinary content before acting again. Ambiguity and countdowns can block a match. Tested on synthetic screens only. Compatibility with actual Hongguo ads remains unverified.
+- Menu attempts for the same target in a process are separated by at least 60 seconds. A pending menu expires after 2.4 seconds. QuietSkip briefly waits for a late close action before considering a reason.
+- The foreground window and overlapping controls are checked again before acting. A bottom “立即购买” offer must be clearly separate from the swipe path. Rotation, split screens or other overlays can suppress an action.
+- A gesture takes over touch input briefly. Avoid simultaneous touches. Another ad requires a return to ordinary content. Tap **遇到广告会怎么处理？** for guidance.
+- Observation and action counters are process-local. **已发送** means Android accepted a request. It cannot confirm whether the ad was dismissed.
 
-## Splash limits and privacy
+## Splash screens and privacy
 
-- After a transition to an eligible launcher activity, at most six event-driven checks run within 3.5 seconds. A unique, visible and enabled small clickable control must be in an upper corner and explicitly say **跳过广告** or **Skip ad**. The service rechecks the target and may request one accessibility click.
-- Generic Skip, intro skips, close icons, ambiguous labels, complex trees, large buttons and unsupported renderers are left alone. Android events cannot unambiguously identify cold starts. Misses and unintended matches are possible. Pause and deselect an app if anything unexpected happens.
-- The service receives window changes while active. Splash checks are brief. The optional feed app is inspected on foreground window, content and scroll events. Gesture capability is used for swipes. Review the [Android accessibility service documentation](https://developer.android.com/guide/topics/ui/accessibility/service) before granting access.
-- Local preferences hold selected package names and installation times, feed choice, mode and switch state. Reselect reinstalled apps. No page history, network permission, screenshots, coordinate taps, overlay, analytics, polling or battery exemption. Actual power use and memory vary across devices.
-- [Isolated acceptance tests](TESTING.md) · [MIT License](LICENSE). Report reproduction steps without private screenshots, account details or device logs.
+A launcher transition opens a short window of up to 3.5 seconds and six checks. A small, visible, clickable top-corner control must explicitly say “跳过广告” or “Skip ad”. Ambiguous labels, generic skip buttons, locked devices and changing targets can suppress automation. Accessibility events cannot distinguish every cold launch from every return.
+
+The [Android accessibility service](https://developer.android.com/guide/topics/ui/accessibility/service) receives foreground window events when running. It inspects splash controls briefly in selected apps and checks visible nodes and window overlap on relevant feed events in the selected drama app. It uses system gestures for swiping. Only package identities, installation times, target selection and mode switches are stored. Reselect reinstalled apps. Disable the service in system settings to stop using it. Clear app data to remove selections.
+
+There is no Internet permission, screenshot capture, persistent overlay, continuous polling, analytics or ad SDK. Actual power and memory use vary by device and app. No battery exemption is required.
+
+## Verification and limits
+
+An isolated Android 9 guest with a synthetic receiver exercised portrait, landscape, countdown transitions, delayed close controls, feedback cooldown and pause. Some video ads expose no accessible text. Real Hongguo accounts, OEM variants, device power and ad coverage remain unverified. See the [acceptance guide](TESTING.md). For issues, share only the OS version, steps and expected result. Keep chats, account details, accessibility trees and raw logs private. [MIT license](LICENSE).
