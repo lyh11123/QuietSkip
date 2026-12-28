@@ -6,13 +6,22 @@ final class FeedSession {
     private int window = -1;
     private long last = -1, menu = -1, cleanSince = -1, deadline;
 
+    private boolean confirmed, changedWindow;
+
     void focus(String target, int id, long now) {
         if (!target.equals(pkg)) {
             last = menu = -1;
+            confirmed = false;
             leave();
             pkg = target;
         }
-        if (window != id) dirty();
+        if (window != id) {
+            dirty();
+            if (pending(now)) {
+                if (changedWindow) finish();
+                changedWindow = true;
+            }
+        }
         if (!pending(now)) finish();
         window = id;
     }
@@ -27,23 +36,34 @@ final class FeedSession {
         return id >= 0 && id == window && target.equals(pkg);
     }
 
-    void clean(long now) {
-        if (last >= 0 && cleanSince < 0 && !pending(now)) cleanSince = now;
+    // Ask for one delayed follow-up, never poll a static page indefinitely.
+    boolean clean(long now) {
+        if (last < 0 || confirmed || pending(now)) return false;
+        if (cleanSince < 0) {
+            cleanSince = now;
+            return true;
+        }
+        if (now - cleanSince >= 1000) confirmed = true;
+        return false;
     }
 
     void dirty() { cleanSince = -1; }
     boolean allowed(String target, int id, long now) {
         return matches(target,id) && (last < 0 || (now - last >= 4000
-                && cleanSince >= 0 && now - cleanSince >= 1000));
+                && confirmed));
     }
 
     boolean menuReady(long now) { return menu < 0 || now - menu >= 60000; }
     boolean pending(long now) { return window >= 0 && now < deadline && now >= menu; }
+    // Once we see a panel, even the first additional same-package window is foreign.
+    void panelSeen() { changedWindow = true; }
+    boolean settled(long now) { return pending(now) && now - menu >= 900; }
     void finish() { deadline = 0; }
 
     void claim(boolean options, long now) {
         dirty();
         last = now;
+        confirmed = changedWindow = false;
         if (options) {
             menu = now;
             deadline = now + 2400;
