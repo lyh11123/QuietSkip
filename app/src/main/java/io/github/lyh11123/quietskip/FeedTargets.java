@@ -16,6 +16,7 @@ final class FeedTargets {
     private static final Pattern WAIT = Pattern.compile("[0-9０-９]+[sSｓＳ秒]");
     private static final Pattern SPACE = Pattern.compile("[\\s\\p{Z}]+");
     private final java.util.List<Rect> alternatives = new java.util.ArrayList<>();
+    private final java.util.List<Rect> unknownControls = new java.util.ArrayList<>();
     private final String pkg;
     private final int id;
     private int left = 160;
@@ -53,7 +54,17 @@ final class FeedTargets {
     static FeedTargets read(AccessibilityNodeInfo root, String pkg, int id, boolean feedback, boolean pending, boolean launch) {
         FeedTargets f = new FeedTargets(root, pkg, id);
         try {
-            if (!f.frame.isEmpty() && root.isVisibleToUser() && f.visit(root,0)) f.decide(feedback,pending,launch);
+            if (!f.frame.isEmpty() && root.isVisibleToUser() && f.visit(root,0)) {
+                f.decide(feedback,pending,launch);
+                if (f.target() != null) {
+                    for (Rect control : f.unknownControls) {
+                        if (control.isEmpty() || Rect.intersects(control,f.button)) {
+                            f.action = Action.NONE;
+                            break;
+                        }
+                    }
+                }
+            }
             return f;
         } catch (RuntimeException e) {
             f.release();
@@ -70,10 +81,15 @@ final class FeedTargets {
             boolean reportRow = !report.isEmpty() && report.top >= reason.bottom;
             if (modern && !otherReason && !reportRow) return;
             if (!close.isEmpty()) {
+                // A portrait sheet can stack its rows. Landscape can move the entire
+                // sheet into one side of the player. Follow its own last row, not
+                // a fixed fraction of display height or the order of view children.
                 if (modern && closeNode != null && (pending || !badge.isEmpty() || reportRow)
-                        && (report.isEmpty() || (reportRow && report.bottom <= close.top))
-                        && close.top >= Math.max(reason.bottom,sibling.bottom)
-                        && close.centerY() > frame.top + frame.height() * .70) {
+                        && (report.isEmpty() || reportRow) && close.top >= reason.bottom) {
+                    for (Rect choice : alternatives) if (choice.bottom > close.top) return;
+                    int leftEdge = Math.min(title.left,reason.left);
+                    int rightEdge = Math.max(title.right,reason.right);
+                    if (close.right <= leftEdge || close.left >= rightEdge) return;
                     button.set(close);
                     action = Action.CLOSE;
                 }
@@ -82,7 +98,8 @@ final class FeedTargets {
             if (report.isEmpty() || reportRow) {
                 for (Rect choice : alternatives) if (Rect.intersects(reason,choice)) return;
             } else return;
-            if (!dismiss && pending && feedback && reasonNode != null && (modern || prompt.isEmpty())) {
+            if (!dismiss && pending && feedback && reasonNode != null && (modern || prompt.isEmpty())
+                    && (offer.isEmpty() || !Rect.intersects(reason,offer))) {
                 button.set(reason);
                 action = Action.REASON;
             }
@@ -98,17 +115,26 @@ final class FeedTargets {
             return;
         }
         if (skipNode != null) {
-            if (offer.isEmpty() || !Rect.intersects(button,offer)) action = Action.SKIP;
+            if (!Rect.intersects(button,badge) && !Rect.intersects(button,options)
+                    && !Rect.intersects(button,offer)) action = Action.SKIP;
         } else if (!prompt.isEmpty()) {
             boolean lower = prompt.top >= frame.top + frame.height() * .58;
-            boolean topPair = badge.centerX() > frame.left + frame.width() * .65
-                    && Math.max(prompt.bottom,badge.bottom) <= frame.top + frame.height() * .27
-                    && prompt.right <= badge.left && adjacent(prompt);
-            if (!obstacle && (lower || topPair)) action = Action.SWIPE;
+            if (!obstacle && (lower || topPair())) action = Action.SWIPE;
         } else if (offer.isEmpty() && feedback && menuNode != null && (!genericMenu || adjacent(options))) {
             button.set(options);
             action = Action.MENU;
         }
+    }
+
+    private boolean topPair() {
+        // Use the visible ad badge as the anchor. The video can be letterboxed
+        // and narrow screens sometimes wrap the prompt onto its own line.
+        if (Math.abs(badge.centerX() - frame.centerX()) <= frame.width() * .15
+                || Math.max(prompt.bottom,badge.bottom) > frame.top + frame.height() * .27) return false;
+        if (adjacent(prompt)) return true;
+        int gap = Math.max(prompt.top - badge.bottom, badge.top - prompt.bottom);
+        return gap >= 0 && gap <= Math.min(frame.width(),frame.height()) / 14
+                && prompt.left <= badge.centerX() && badge.centerX() < prompt.right;
     }
 
     private boolean adjacent(Rect r) {
@@ -140,13 +166,14 @@ final class FeedTargets {
     }
 
     boolean same(FeedTargets other) {
-        return action != Action.NONE && action == other.action && frame.equals(other.frame)
+        return action != Action.NONE && action == other.action && id == other.id && pkg.equals(other.pkg)
+                && frame.equals(other.frame)
                 && button.equals(other.button) && prompt.equals(other.prompt) && badge.equals(other.badge)
                 && alternatives.equals(other.alternatives) && dismiss == other.dismiss
                 && report.equals(other.report) && title.equals(other.title)
                 && reason.equals(other.reason) && sibling.equals(other.sibling)
                 && samePanelNode(titleNode, other.titleNode) && samePanelNode(reasonNode, other.reasonNode)
-                && offer.equals(other.offer) && (target() == null || target().equals(other.target()));
+                && offer.equals(other.offer) && samePanelNode(target(),other.target());
     }
 
     AccessibilityNodeInfo target() {
@@ -182,7 +209,7 @@ final class FeedTargets {
         return "上滑继续看短剧".equals(s) || "上滑继续观看短剧".equals(s) || "上滑继续观看剧集".equals(s);
     }
 
-    private static boolean unsafe(String s) {
+    static boolean unsafe(String s) {
         return (s.contains("跳过") && !s.equals("跳过广告")) || (s.contains("上滑") && !ready(s))
                 || s.contains("支付") || (s.contains("购买") && !s.equals("立即购买"))
                 || s.contains("确认订单") || s.contains("订单确认") || s.contains("免广告")
@@ -194,7 +221,7 @@ final class FeedTargets {
                 || s.contains("充值") || s.contains("验证码") || s.contains("授权") || s.contains("登录");
     }
 
-    private static boolean delayed(String s) {
+    static boolean delayed(String s) {
         if (s.isEmpty()) return false;
         String compact = SPACE.matcher(s).replaceAll("");
         return compact.contains("倒计时") || compact.contains("秒后") || WAIT.matcher(compact).find();
@@ -240,10 +267,12 @@ final class FeedTargets {
         if ((n.isClickable() || n.isLongClickable()) && (r.isEmpty() || Rect.intersects(corridor,r))) obstacle = true;
         if (dismiss(a) || dismiss(b)) {
             sheet = dismiss = true;
+            unknownControls.add(r);
             if (role(a) || role(b)) return false;
             return true;
         }
         if (!role(a) && !role(b)) {
+            if (n.isClickable() || n.isLongClickable()) unknownControls.add(r);
             if (!r.isEmpty() && frame.contains(r) && (!a.isEmpty() || !b.isEmpty())) textSeen = true;
             return true;
         }
@@ -281,12 +310,13 @@ final class FeedTargets {
             close.set(r);
             if (standard && click) closeNode = AccessibilityNodeInfo.obtain(n);
         } else if ("广告密集".equals(s) || "广告太密集".equals(s)) {
-            if (!reason.isEmpty() || r.width() > frame.width() * .85) return false;
+            if (!reason.isEmpty()) return false;
             sheet = true;
             reason.set(r);
-            if (standard && click) reasonNode = AccessibilityNodeInfo.obtain(n);
+            // A full-width choice can identify the sheet, never authorize a wider feedback target.
+            if (standard && click && r.width() <= frame.width() * .85) reasonNode = AccessibilityNodeInfo.obtain(n);
         } else if (ready(s)) {
-            if (!prompt.isEmpty() || n.isClickable() || r.width() > frame.width() * .85) return false;
+            if (!prompt.isEmpty() || n.isClickable() || r.width() > frame.width() * .90) return false;
             prompt.set(r);
         } else if (Policy.label(t,d)) {
             if (!click || !standard || skipNode != null || r.width() > frame.width() * .42) return false;

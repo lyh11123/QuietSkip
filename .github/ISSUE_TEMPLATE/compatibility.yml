@@ -1,0 +1,53 @@
+name: 兼容性反馈 / Compatibility report
+description: 反馈漏跳、误触、旋转或后台恢复问题 / Report a missed skip, wrong action, rotation or recovery problem
+title: "[兼容性] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这是公开页面。若有误触，请先暂停轻跳。** 只需描述界面文字和位置。不要提供账号、聊天、设备标识、屏幕录像、无障碍树、日志或私人截图。
+
+        **This report is public. Pause QuietSkip first if it acted unexpectedly.** Describe labels and positions in words. Omit accounts, chats, device identifiers, screen recordings, accessibility trees, logs and private images.
+  - type: input
+    id: versions
+    attributes:
+      label: 轻跳版本、Android 版本与系统名称 / QuietSkip, Android and OS versions
+      placeholder: "0.4.0 · Android 14 · ColorOS 14"
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: 场景 / Situation
+      options:
+        - 开屏 / Splash
+        - 刷剧插播 / In-feed ad
+        - 广告面板 / Ad sheet
+        - 重启或重连 / Reboot or reconnect
+        - 设置页 / Settings
+        - 其他 / Other
+    validations:
+      required: true
+  - type: dropdown
+    id: display
+    attributes:
+      label: 当时的屏幕方向 / Orientation
+      options:
+        - 竖屏 / Portrait
+        - 横屏 / Landscape
+        - 正在旋转 / Rotating
+        - 无关 / Unrelated
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤及开关 / Steps and switches
+      description: "说明观察或自动模式、广告文字、关闭位置及是否有倒计时。后台问题请说明开机与重连开关状态。 / Include the mode, ad text, control location and countdown, or the two recovery settings."
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: 预期和实际表现 / Expected and observed behavior
+      description: "请区分轻跳显示已发送与目标应用实际完成的动作。 / Distinguish sent requests from actions received by the target."
+    validations:
+      required: true

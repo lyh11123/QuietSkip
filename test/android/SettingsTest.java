@@ -189,4 +189,154 @@ public class SettingsTest {
         assertTrue(text.contains("倒计时"));
         assertTrue(text.contains("上滑"));
     }
+
+    @Test public void automaticRestoresAreSeparateChoicesAndNeitherStartsWork() {
+        launch();
+        Switch onBoot=control("onBoot"), onReconnect=control("onReconnect");
+        assertFalse(onBoot.isChecked());
+        assertFalse(onReconnect.isChecked());
+        onBoot.performClick();
+        assertFalse(p.getBoolean("onBoot",false));
+        answer(AlertDialog.BUTTON_NEGATIVE);
+        assertFalse(onBoot.isChecked());
+        onBoot.performClick();
+        answer(AlertDialog.BUTTON_POSITIVE);
+        assertTrue(onBoot.isChecked());
+        assertTrue(p.getBoolean("onBoot",false));
+        assertFalse(p.getBoolean("enabled",false));
+        assertFalse(p.getBoolean("feedback",false));
+        assertTrue(p.getBoolean("observe",true));
+        onReconnect.performClick();
+        answer(AlertDialog.BUTTON_POSITIVE);
+        assertTrue(p.getBoolean("onReconnect",false));
+        onBoot.performClick();
+        assertFalse(p.getBoolean("onBoot",true));
+        assertFalse(p.getBoolean("enabled",false));
+        screen.recreate();
+        assertTrue(this.<Switch>control("onReconnect").isChecked());
+        assertFalse(this.<Switch>control("onBoot").isChecked());
+    }
+
+    @Test public void restorationRequiresPreviousRunWithKnownBootAndCorrectConsent() {
+        for(int flags=0;flags<4;flags++) for(int boot:new int[]{-1,6,7,8}) {
+            p.edit().putBoolean("onBoot",(flags&1)!=0).putBoolean("onReconnect",(flags&2)!=0)
+                    .putBoolean("enabled",true).putInt("runningBoot",7).apply();
+            Startup.onConnect(p,boot);
+            boolean allowed=(boot==8 && (flags&1)!=0) || (boot==7 && (flags&2)!=0);
+            assertEquals(allowed,p.getBoolean("enabled",false));
+            if(allowed)assertEquals(boot,p.getInt("runningBoot",-1));
+            p.edit().putBoolean("enabled",false).apply();
+            Startup.onConnect(p,boot+1);
+            assertFalse(p.getBoolean("enabled",false));
+        }
+        p.edit().remove("runningBoot").putBoolean("enabled",true).apply();
+        Startup.onConnect(p,7);
+        assertFalse("older releases have no consent",p.getBoolean("enabled",false));
+    }
+
+    @Test public void manualStartStampsBootAndPauseWinsOnNextBoot() {
+        android.provider.Settings.Global.putInt(RuntimeEnvironment.getApplication().getContentResolver(),
+                android.provider.Settings.Global.BOOT_COUNT, 12);
+        SkipService.connected=true;
+        try{
+            p.edit().putBoolean("onBoot",true).apply();
+            launch();
+            control("run").performClick();
+            assertEquals(12,p.getInt("runningBoot",-1));
+            Startup.onConnect(p,13);
+            assertTrue(p.getBoolean("enabled",false));
+            assertTrue(p.getBoolean("observe",true));
+            control("run").performClick();
+            Startup.onConnect(p,14);
+            assertFalse(p.getBoolean("enabled",true));
+        } finally { SkipService.connected=false; }
+    }
+
+    @Test public void brandGuideAndSystemShortcutsRemainUserControlled() {
+        assertTrue(Startup.guide("OPPO","").contains("ColorOS"));
+        assertTrue(Startup.guide("realme","").contains("realme"));
+        assertTrue(Startup.guide("OnePlus","").contains("一加"));
+        assertTrue(Startup.guide("Redmi","").contains("小米"));
+        assertTrue(Startup.guide("iQOO","").contains("vivo"));
+        assertTrue(Startup.guide("", "HONOR").contains("荣耀"));
+        assertTrue(Startup.guide("SAMSUNG","").contains("三星"));
+        assertTrue(Startup.guide("","").contains("通用"));
+        launch();
+        control("deviceHelp").performClick();
+        AlertDialog d=ShadowAlertDialog.getLatestAlertDialog();
+        assertTrue(d.getListView().getCount()>=6);
+        d.getListView().performItemClick(null,0,0);
+        assertTrue(shown("instructions").contains("ColorOS"));
+        control("appSettings").performClick();
+        android.content.Intent opened=shadowOf(screen.get()).getNextStartedActivity();
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,opened.getAction());
+        assertEquals("package:"+screen.get().getPackageName(),opened.getDataString());
+        control("powerSettings").performClick();
+        assertEquals(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                shadowOf(screen.get()).getNextStartedActivity().getAction());
+        assertFalse(p.getBoolean("enabled",false));
+    }
+
+    @Test public void swipingRecoverySwitchRequiresConsentAndCanRevokeIt() {
+        launch();
+        Switch reconnect=control("onReconnect");
+        reconnect.setChecked(true);
+        assertFalse("dragging must wait for confirmation", reconnect.isChecked());
+        answer(AlertDialog.BUTTON_POSITIVE);
+        assertTrue(p.getBoolean("onReconnect",false));
+        reconnect.setChecked(false);
+        assertFalse(p.getBoolean("onReconnect",false));
+        assertFalse(p.getBoolean("enabled",false));
+    }
+
+    @Test public void rotationInvalidatesOpeningSnapshotEvenAtSameButtonPosition() {
+        android.view.accessibility.AccessibilityNodeInfo node=android.view.accessibility.AccessibilityNodeInfo.obtain();
+        node.setPackageName(DRAMA);
+        int window=node.getWindowId();
+        android.graphics.Rect portrait=new android.graphics.Rect(0,0,900,1900);
+        node.setBoundsInScreen(portrait);
+        assertTrue(SkipService.sameScreen(node,DRAMA,window,portrait));
+        assertFalse(SkipService.sameScreen(node,OTHER,window,portrait));
+        assertFalse(SkipService.sameScreen(node,DRAMA,window+1,portrait));
+        node.setBoundsInScreen(new android.graphics.Rect(0,0,1900,900));
+        assertFalse(SkipService.sameScreen(node,DRAMA,window,portrait));
+        node.recycle();
+    }
+
+    @Test public void disconnectedActivityCannotReviveAnExpiredRunByChangingRecovery() {
+        android.provider.Settings.Global.putInt(RuntimeEnvironment.getApplication().getContentResolver(),
+                android.provider.Settings.Global.BOOT_COUNT,18);
+        SkipService.connected=true;
+        try {
+            launch();
+            control("run").performClick();
+            assertTrue(p.getBoolean("enabled",false));
+            screen.pause();
+            SkipService.connected=false;
+            screen.resume();
+            assertFalse("no reconnect consent at time of disconnect",p.getBoolean("enabled",false));
+            assertFalse(p.contains("runningBoot"));
+            control("onReconnect").performClick();
+            answer(AlertDialog.BUTTON_POSITIVE);
+            Startup.onConnect(p,18);
+            assertFalse(p.getBoolean("enabled",false));
+        } finally { SkipService.connected=false; }
+    }
+
+    @Test public void returningToOldSettingsMirrorsLatestModeWithoutPausing() {
+        SkipService.connected=true;
+        try {
+            launch();
+            screen.pause();
+            p.edit().putBoolean("observe",false).putBoolean("enabled",true)
+                    .putBoolean("onBoot",true).putBoolean("onReconnect",true).apply();
+            screen.resume();
+            assertFalse(this.<Switch>control("observe").isChecked());
+            assertTrue(this.<Switch>control("onBoot").isChecked());
+            assertTrue(this.<Switch>control("onReconnect").isChecked());
+            assertTrue(p.getBoolean("enabled",false));
+            assertTrue(shown("summary").contains("自动操作"));
+        } finally { SkipService.connected=false; }
+    }
+
 }

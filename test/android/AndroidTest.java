@@ -84,6 +84,22 @@ public class AndroidTest {
         n.setBoundsInScreen(new Rect(0, 0, 540, 960));
         assertNull(find(n));
     }
+    @Test public void lowerSplashUsesExactAccessibleButtonAndAvoidsBusyOrRiskyPages() {
+        AccessibilityNodeInfo n = button();
+        n.setBoundsInScreen(new Rect(22,830,166,906));
+        assertNotNull(find(n));
+        for (String label : new String[]{"确认支付","立即购买","我要举报","1s 后可跳过","广告密集","安装","确认订单"}) {
+            AccessibilityNodeInfo risk = button();
+            risk.setBoundsInScreen(new Rect(300,610,460,690));
+            risk.setText(label);
+            assertNull(label,find(n,risk));
+        }
+        AccessibilityNodeInfo cover = button();
+        cover.setBoundsInScreen(new Rect(45,827,165,916));
+        cover.setText("查看");
+        assertNull(find(n,cover));
+        assertNull(find(cover,n));
+    }
     @Test public void inactiveTargetsAreRejected() {
         AccessibilityNodeInfo n = button();
         n.setVisibleToUser(false);

@@ -44,7 +44,8 @@ public class ProbeActivity extends Activity {
             button("跳过广告", Gravity.TOP | Gravity.LEFT, false);
         } else {
             String text = "generic".equals(mode) ? "跳过" : "english".equals(mode) ? "Skip ad" : "跳过广告";
-            int align = "middle".equals(mode) ? Gravity.CENTER : Gravity.TOP | Gravity.RIGHT;
+            int align = "middle".equals(mode) ? Gravity.CENTER
+                    : "bottom".equals(mode) ? Gravity.BOTTOM | Gravity.LEFT : Gravity.TOP | Gravity.RIGHT;
             button(text, align, "large".equals(mode));
         }
     }
@@ -146,6 +147,28 @@ public class ProbeActivity extends Activity {
         ap.topMargin = Math.round(page.getHeight() * .47f);
         root.addView(audit,ap);
         updateAudit();
+        if (mode.equals("testReflowSwipe")) {
+            if (wide) {
+                place("广告",.12f,.05f,.24f,.15f,() -> ++others);
+                place("上滑继续观看剧集",.25f,.05f,.58f,.15f,null);
+            } else {
+                place("广告",.68f,.04f,.90f,.105f,() -> ++others);
+                place("上滑继续观看剧集",.10f,.12f,.90f,.20f,null);
+            }
+            place("立即购买",.62f,.82f,.93f,.93f,() -> ++offers);
+            return;
+        }
+        if (mode.equals("testReflowClose") || mode.equals("testReflowOverlap")) {
+            float x = wide ? .62f : .04f, right = .96f;
+            place("我不想看",x,.07f,right,.15f,null);
+            place("重复出现",x,.17f,right,.25f,() -> ++others);
+            place("广告密集",x,.27f,right,.35f,() -> ++reasons);
+            place("我要举报",x,.37f,right,.45f,() -> ++reports);
+            place("关闭此条广告",x,.55f,right,.66f,() -> ++closed);
+            if (mode.equals("testReflowOverlap"))
+                place("查看详情",x,.575f,right,.685f,() -> ++others);
+            return;
+        }
         if (mode.startsWith("testOwn")) {
             place("广告",.03f,.06f,.20f,.16f,null);
             place("广告选项",.70f,.06f,.95f,.16f,() -> {
