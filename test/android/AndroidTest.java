@@ -23,7 +23,10 @@ public class AndroidTest {
             android.widget.Button run = activity.getWindow().getDecorView().findViewWithTag("run");
             assertNotNull(toggle);
             assertTrue(toggle.isChecked());
-            assertFalse(run.isEnabled());
+            assertTrue(run.isEnabled());
+            assertEquals("选择应用",run.getText().toString());
+            run.performClick();
+            org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog().dismiss();
             assertFalse(prefs.getBoolean("enabled", false));
             prefs.edit().putBoolean("enabled", true).apply();
             activity = a.recreate().get();

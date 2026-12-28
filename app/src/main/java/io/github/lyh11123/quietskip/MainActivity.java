@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
     private static final int INK = 0xff182d2a, TEAL = 0xff066355, GRAY = 0xff465b59;
     private SharedPreferences prefs;
     private Button run, choose, access, feed;
-    private TextView state, counts;
+    private TextView state, counts, recent, summary, modeHelp, feedbackHelp;
     private Switch mode, feedback;
 
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
@@ -50,74 +50,149 @@ public final class MainActivity extends Activity {
         parent.addView(t);
         return t;
     }
-    private Button action(LinearLayout parent, String title, View.OnClickListener callback) {
+    private LinearLayout column() {
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
+        return v;
+    }
+
+    private LinearLayout card(LinearLayout parent, int color) {
+        LinearLayout block = column();
+        block.setBackground(panel(color));
+        block.setPadding(dp(16),dp(10),dp(16),dp(13));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,-2);
+        params.bottomMargin = dp(12);
+        parent.addView(block,params);
+        return block;
+    }
+
+    private void paint(Button b, int color, int foreground) {
+        b.setTextColor(foreground);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x3028a998),panel(color),null));
+    }
+
+    private Button action(LinearLayout parent, String tag, String title, View.OnClickListener callback) {
         Button b = new Button(this);
+        b.setTag(tag);
         b.setText(title);
-        b.setMinHeight(dp(52));
+        b.setAllCaps(false);
+        b.setMinimumHeight(dp(50));
+        b.setMinHeight(dp(50));
+        b.setPadding(dp(11),dp(9),dp(11),dp(9));
         b.setTextSize(16);
-        b.setTextColor(TEAL);
-        b.setBackground(panel(0xffffffff));
+        b.setStateListAnimator(null);
+        paint(b,0xffe6f2ef,TEAL);
         b.setOnClickListener(callback);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(10);
-        parent.addView(b, params);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,-2);
+        params.topMargin = dp(6);
+        parent.addView(b,params);
         return b;
     }
+
+    private Switch toggleRow(LinearLayout parent, String tag, String title) {
+        Switch s = new Switch(this);
+        s.setTag(tag);
+        s.setText(title);
+        s.setTextSize(16);
+        s.setTextColor(INK);
+        s.setTypeface(Typeface.DEFAULT_BOLD);
+        s.setGravity(Gravity.CENTER_VERTICAL);
+        s.setMinHeight(dp(50));
+        s.setMinimumHeight(dp(50));
+        s.setSwitchPadding(dp(12));
+        s.setSaveEnabled(false);
+        parent.addView(s,new LinearLayout.LayoutParams(-1,-2));
+        return s;
+    }
+
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        prefs = getSharedPreferences("policy", MODE_PRIVATE);
+        prefs = getSharedPreferences("policy",MODE_PRIVATE);
+        android.content.res.Configuration config = getResources().getConfiguration();
+        boolean wide = config.screenWidthDp >= 700 && config.fontScale <= 1.4f;
+        LinearLayout shell = column();
+        shell.setBackgroundColor(0xfff1f6f5);
+        shell.setFitsSystemWindows(true);
+        getWindow().setStatusBarColor(0xfff1f6f5);
+        getWindow().setNavigationBarColor(0xffffffff);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xfff1f6f5);
-        scroll.setFitsSystemWindows(true);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(20), dp(20), dp(36));
-        scroll.addView(box);
-        text(box, "轻跳  QuietSkip", 28, INK, true);
-        text(box, "默认只检查已选应用的开屏广告。刷剧时可另选一个应用。", 15, GRAY, false);
-        state = text(box, "", 18, TEAL, true);
-        counts = text(box, "", 14, GRAY, false);
-        run = action(box, "", v -> toggle());
-        run.setTag("run");
-        choose = action(box, "", v -> picker());
-        choose.setTag("choose");
-        access = action(box, "", v -> explain());
-        mode = new Switch(this);
-        mode.setTag("observe");
-        mode.setText("仅观察");
-        mode.setTextSize(17);
-        mode.setTextColor(INK);
-        mode.setGravity(Gravity.CENTER_VERTICAL);
-        mode.setMinHeight(dp(64));
-        mode.setChecked(prefs.getBoolean("observe", true));
-        mode.setOnCheckedChangeListener((v, observe) -> {
-            prefs.edit().putBoolean("observe", observe).putBoolean("enabled", false).apply();
+        scroll.setId(1221);
+        shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout content = column();
+        int margin = Math.max(dp(16),(getResources().getDisplayMetrics().widthPixels - dp(wide ? 980 : 540))/2);
+        content.setPadding(margin,dp(12),margin,dp(6));
+        scroll.addView(content);
+        text(content,"轻跳   QuietSkip",24,INK,true);
+        LinearLayout row = column();
+        content.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout left = column(), right = left;
+        if (wide) {
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.addView(left,new LinearLayout.LayoutParams(0,-2,1));
+            right = column();
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0,-2,1);
+            rp.leftMargin = dp(14);
+            row.addView(right,rp);
+        } else row.addView(left,new LinearLayout.LayoutParams(-1,-2));
+
+        LinearLayout report = card(left,0xff103e37);
+        state = text(report,"",20,0xffffffff,true);
+        state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        counts = text(report,"",14,0xffc5e9db,false);
+        recent = text(report,"",14,0xfff1ffff,false);
+        recent.setTag("recent");
+        LinearLayout setup = card(left,0xffffffff);
+        text(setup,"开屏跳过",18,INK,true);
+        text(setup,"只检查你选中的应用。请避开支付、银行和聊天应用。",14,GRAY,false);
+        choose = action(setup,"choose","",v -> picker());
+        access = action(setup,"access","",v -> explain());
+        mode = toggleRow(setup,"observe","仅观察");
+        mode.setChecked(prefs.getBoolean("observe",true));
+        mode.setOnCheckedChangeListener((v,observe) -> {
+            prefs.edit().putBoolean("observe",observe).putBoolean("enabled",false).apply();
             update();
         });
-        box.addView(mode, new LinearLayout.LayoutParams(-1, -2));
-        text(box, "建议先开启仅观察，在目标应用试一次，再回来查看识别次数。关闭仅观察后，需手动开始自动跳过。", 15, GRAY, false);
-        text(box, "刷剧广告 · 可选", 17, INK, true);
-        text(box, "只选短剧应用。它在前台时，轻跳会随界面变化检查广告。优先点明确的跳过按钮，其次按提示上滑。", 14, GRAY, false);
-        feed = action(box, "", v -> feedPicker());
-        feed.setTag("feed");
-        feed.setAllCaps(false);
-        feedback = new Switch(this);
-        feedback.setTag("feedback");
-        feedback.setText("自动反馈广告密集");
-        feedback.setTextSize(17);
-        feedback.setTextColor(INK);
-        feedback.setMinHeight(dp(56));
-        box.addView(feedback, new LinearLayout.LayoutParams(-1, -2));
-        text(box, "开启后，无法直接跳过或上滑时，自动模式可代你向该应用提交广告反馈。仅观察时不执行操作。修改设置后需重新开始。", 14, GRAY, false);
-        text(box, "使用提醒", 16, INK, true);
-        text(box, "开屏检查最多 3.5 秒。无法识别控件时放弃。请勿选择支付、银行等敏感应用。", 14, GRAY, false);
-        text(box, "轻跳不联网，不保存屏幕内容。计数仅在本次进程中有效，已发送不代表操作成功。", 14, GRAY, false);
-        setContentView(scroll);
+        modeHelp = text(setup,"",14,GRAY,false);
+
+        LinearLayout drama = card(right,0xffffffff);
+        text(drama,"刷剧广告",18,INK,true);
+        text(drama,"横屏、竖屏都支持。等倒计时结束，看到明确提示才上滑。",14,GRAY,false).setTag("feedHelp");
+        feed = action(drama,"feed","",v -> feedPicker());
+        feedback = toggleRow(drama,"feedback","自动反馈「广告密集」");
+        feedbackHelp = text(drama,"",14,GRAY,false);
+        action(drama,"help","遇到广告会怎么处理？",v -> rules());
+        text(right,"仅在本机处理，不联网、不截图。计数随进程重置，已发送只表示系统接受了请求。",13,GRAY,false);
+
+        LinearLayout controls = column();
+        controls.setBackgroundColor(0xffffffff);
+        controls.setPadding(margin,dp(4),margin,dp(12));
+        summary = text(controls,"",14,INK,true);
+        summary.setGravity(Gravity.CENTER);
+        summary.setTag("summary");
+        run = action(controls,"run","",v -> toggle());
+        shell.addView(controls,new LinearLayout.LayoutParams(-1,-2));
+        setContentView(shell);
     }
+
+    private void rules() {
+        new AlertDialog.Builder(this).setTitle("刷剧识别说明")
+                .setMessage("倒计时还在\n等待文字变成明确的上滑提示。没有读到控件时不猜位置。\n\n广告正在播放\n优先按「跳过广告」。显示广告标记和上滑提示时，只在全屏且路径安全时上滑一次。\n\n已经打开广告菜单\n确认是「我不想看」面板后，优先选「关闭此条广告」。不会按普通的 ×、举报或购买。\n\n自动反馈\n需单独确认。只有轻跳刚打开的广告菜单中没有直接关闭选项时，才可能选择「广告密集」。\n\n画面没有反应\n先打开仅观察，看最近结果。部分版本不提供文字控件，或手势路径有按钮，需要手动处理。")
+                .setPositiveButton("知道了",null).show();
+    }
+
+    private final Runnable refresh = this::update;
 
     @Override protected void onResume() {
         super.onResume();
+        SkipService.connectionChanged = refresh;
         update();
+    }
+    @Override protected void onPause() {
+        if (SkipService.connectionChanged == refresh) SkipService.connectionChanged = null;
+        super.onPause();
     }
     private Set<String> selected() {
         Set<String> current = new HashSet<>();
@@ -135,30 +210,39 @@ public final class MainActivity extends Activity {
             pkg = "";
         }
         feed.setEnabled(!allowed.isEmpty());
-        feed.setText(allowed.isEmpty() ? "请先在上方选择应用" : pkg.isEmpty() ? "刷剧广告    ·    已关闭" : "刷剧广告    ·    " + appTitle(pkg));
+        paint(feed,allowed.isEmpty() ? 0xffeef0f1 : 0xffe6f2ef,allowed.isEmpty() ? GRAY : TEAL);
+        feed.setText(allowed.isEmpty() ? "请先选择应用" : pkg.isEmpty() ? "选择刷剧应用" : appTitle(pkg));
         feedback.setEnabled(!pkg.isEmpty());
+        feedback.setTextColor(pkg.isEmpty() ? GRAY : INK);
         feedback.setOnCheckedChangeListener(null);
-        feedback.setChecked(prefs.getBoolean("feedback", false));
-        feedback.setOnCheckedChangeListener((v, checked) -> changeFeedback());
-        boolean active = prefs.getBoolean("enabled", false);
-        boolean observe = prefs.getBoolean("observe", true);
+        boolean submit = prefs.getBoolean("feedback",false);
+        feedback.setChecked(submit);
+        feedback.setOnCheckedChangeListener((v,checked) -> changeFeedback());
+        boolean active = prefs.getBoolean("enabled",false);
+        boolean observe = prefs.getBoolean("observe",true);
         int n = allowed.size();
-        boolean ready = SkipService.connected && n != 0;
-        String status = n == 0 ? "请先选择应用" : !SkipService.connected ? "等待无障碍服务"
-                : !active ? "已暂停" : observe ? "观察中 · 不执行操作" : "自动跳过已开启";
-        state.setText(status);
-        counts.setText("本次运行    观察命中 " + SkipService.observed + "    已发送 " + SkipService.sent);
-        choose.setText("选择应用    ·    已选 " + n + " 个");
-        access.setText("无障碍设置    ·    " + (SkipService.connected ? "已连接" : "未连接"));
-        run.setText(active ? "暂停轻跳" : observe ? "开始观察" : "开始自动跳过");
-        run.setEnabled(active || ready);
-        run.setTextColor(0xffffffff);
-        run.setBackground(panel(active ? 0xff994527 : ready ? TEAL : 0xff667c78));
+        boolean connected = SkipService.connected;
+        state.setText(n == 0 ? "先选一个应用" : !connected ? "等待无障碍服务"
+                : !active ? "已暂停" : observe ? "观察中" : "自动跳过中");
+        counts.setText("观察命中  " + SkipService.observed + "       已发送  " + SkipService.sent);
+        recent.setText("最近结果   " + SkipService.result);
+        choose.setText("选择应用   ·   已选 " + n + " 个");
+        access.setText("无障碍设置   ·   " + (connected ? "已连接" : "未连接"));
+        modeHelp.setText(observe ? "只记录识别结果，不会点击、上滑或反馈。" : "开始后可自动操作。切换模式会暂停任务。");
+        feedbackHelp.setText(pkg.isEmpty() ? "选择刷剧应用后可单独授权。默认不提交反馈。"
+                : submit ? "已授权。自动模式可能向此应用提交反馈，影响推荐。" : "默认关闭。直接跳过、上滑和关闭此条广告均无需反馈。");
+        String context = pkg.isEmpty() ? "只检查开屏" : "开屏和刷剧";
+        summary.setText(observe ? "仅观察   ·   " + context
+                : "自动操作   ·   " + context + (submit ? "   ·   会反馈" : "   ·   不反馈"));
+        run.setText(active ? "暂停轻跳" : n == 0 ? "选择应用" : !connected ? "设置无障碍服务"
+                : observe ? "开始观察" : "开始自动跳过");
+        paint(run,active ? 0xff973b23 : TEAL,0xffffffff);
     }
     private void toggle() {
-        boolean active = prefs.getBoolean("enabled", false);
-        if (!active && (!SkipService.connected || selected().isEmpty())) { update(); return; }
-        prefs.edit().putBoolean("enabled", !active).apply();
+        boolean active = prefs.getBoolean("enabled",false);
+        if (!active && selected().isEmpty()) { picker(); return; }
+        if (!active && !SkipService.connected) { explain(); return; }
+        prefs.edit().putBoolean("enabled",!active).apply();
         update();
     }
     private String appTitle(String pkg) {
@@ -199,7 +283,9 @@ public final class MainActivity extends Activity {
             update();
             return;
         }
+        feedback.setOnCheckedChangeListener(null);
         feedback.setChecked(false);
+        feedback.setOnCheckedChangeListener((v,checked) -> changeFeedback());
         if (!selected().contains(pkg)) { update(); return; }
         new AlertDialog.Builder(this).setTitle("允许提交广告反馈？")
                 .setMessage(appTitle(pkg) + "\n\n开启后，自动模式可代你在广告菜单选择「广告密集」，向该应用提交反馈。这可能影响账号的广告推荐。仅观察时不会提交。")
@@ -213,7 +299,7 @@ public final class MainActivity extends Activity {
 
     private void explain() {
         new AlertDialog.Builder(this).setTitle("开启前请确认")
-                .setMessage("工作时会接收窗口切换信息并短暂检查已选应用的开屏控件。刷剧应用在前台时，还会随界面变化检查广告。自动模式优先点明确的跳过按钮，其次按提示上滑，最后才可能提交你另行允许的广告反馈。仅观察时不执行操作。\n\n在系统设置中找到「轻跳 QuietSkip」，打开服务后返回此处开始。可以随时关闭。")
+                .setMessage("工作时会接收窗口切换信息并短暂检查已选应用的开屏控件。刷剧应用在前台时，还会随界面变化检查广告并核对窗口遮挡。自动模式优先点明确的跳过按钮，菜单里可选「关闭此条广告」，也可按提示上滑，最后才可能提交你另行允许的广告反馈。仅观察时不执行操作。\n\n在系统设置中找到「轻跳 QuietSkip」，打开服务后返回此处开始。可以随时关闭。")
                 .setNegativeButton("取消", null)
                 .setPositiveButton("前往无障碍设置", (d, which) -> {
                     try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }

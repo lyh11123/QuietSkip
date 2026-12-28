@@ -138,4 +138,55 @@ public class SettingsTest {
         answer(AlertDialog.BUTTON_POSITIVE);
         assertFalse(p.getBoolean("feedback", false));
     }
+
+    private String shown(String tag) {
+        return ((android.widget.TextView) control(tag)).getText().toString();
+    }
+
+    @Test public void mainActionGuidesSetupAndAlwaysAllowsPause() {
+        p.edit().clear().apply();
+        launch();
+        assertTrue(shown("run").contains("选择应用"));
+        assertTrue(control("run").isEnabled());
+        control("run").performClick();
+        assertTrue(ShadowAlertDialog.getLatestAlertDialog().isShowing());
+        assertFalse(p.getBoolean("enabled",false));
+        answer(AlertDialog.BUTTON_NEGATIVE);
+    }
+
+    @Test public void connectionAndResultChangeWithoutAutoStartOrSavingScreenText() {
+        SkipService.connected = false;
+        try {
+            launch();
+            assertTrue(shown("run").contains("无障碍"));
+            SkipService.connected = true;
+            screen.pause().resume();
+            assertTrue(shown("run").contains("开始观察"));
+            assertFalse(p.getBoolean("enabled",false));
+            control("run").performClick();
+            assertTrue(p.getBoolean("enabled",false));
+            assertTrue(shown("run").contains("暂停"));
+            control("observe").performClick();
+            assertFalse(p.getBoolean("enabled",true));
+            assertTrue(shown("run").contains("开始自动"));
+            assertTrue(shown("recent").contains("暂无记录"));
+            assertFalse(p.contains("recent"));
+        } finally { SkipService.connected = false; }
+    }
+
+    @Test @Config(qualifiers="w860dp-h440dp-land")
+    public void landscapeHasModeSummaryAndLegibleControls() {
+        p.edit().putString("feedPackage",DRAMA).apply();
+        launch();
+        assertTrue(shown("summary").contains("仅观察"));
+        assertTrue(shown("feed").contains(DRAMA));
+        assertTrue(shown("feedHelp").contains("横屏"));
+        for (String id : new String[]{"run","access","feed","choose","observe","feedback","help"})
+            assertTrue(id,control(id).getMinimumHeight() >= 48 * screen.get().getResources().getDisplayMetrics().density);
+        control("help").performClick();
+        String text = shadowOf(ShadowAlertDialog.getLatestAlertDialog()).getMessage().toString();
+        assertTrue(text.contains("关闭此条广告"));
+        assertTrue(text.contains("倒计时"));
+        assertTrue(text.contains("上滑"));
+    }
 }
